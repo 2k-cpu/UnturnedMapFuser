@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -76,6 +77,68 @@ namespace UnturnedMapFuser.Tests
             byte[] level = File.ReadAllBytes(Path.Combine(OutputPath, "Level.dat"));
             Assert.Equal(new byte[] { 2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0 }, level);
             Assert.True(File.Exists(Path.Combine(OutputPath, ".unlocker")));
+        }
+
+        // Unturned replaces all terrain with a flat one unless one of these is there. See LevelGround.load
+        private void AssertTerrainIsUsed(bool withConfig)
+        {
+            Assert.Equal("1", File.ReadAllText(Path.Combine(OutputPath, "Terrain/TerrainWasAutoConverted.txt")));
+            if (withConfig)
+            {
+                Assert.False((bool)JObject.Parse(File.ReadAllText(Path.Combine(OutputPath, "Config.json")))["Use_Legacy_Ground"]);
+            }
+        }
+
+        [Fact]
+        public void UnturnedUsesTheMergedTerrain()
+        {
+            TestMap a = new(root, "A"), b = new(root, "B");
+            Merge(a, b);
+            AssertTerrainIsUsed(true);
+
+            // Merging again repairs a map made by version 1.0.0
+            File.Delete(Path.Combine(OutputPath, "Config.json"));
+            File.Delete(Path.Combine(OutputPath, "Terrain/TerrainWasAutoConverted.txt"));
+            Merge(a, b);
+            AssertTerrainIsUsed(true);
+        }
+
+        [Fact]
+        public void KeepsConfigOfMapCreatedInTheEditor()
+        {
+            Directory.CreateDirectory(OutputPath);
+            File.Copy(Path.Combine(new TestMap(root, "Empty", size: 3).Path, "Level.dat"), Path.Combine(OutputPath, "Level.dat"));
+            Merge(new TestMap(root, "A"));
+            AssertTerrainIsUsed(false);
+            Assert.False(File.Exists(Path.Combine(OutputPath, "Config.json")));
+
+            File.WriteAllText(Path.Combine(OutputPath, "Config.json"), "{ }");
+            Merge(new TestMap(root, "A"));
+            AssertTerrainIsUsed(false);
+            Assert.Equal("{ }", File.ReadAllText(Path.Combine(OutputPath, "Config.json")));
+        }
+
+        [Fact]
+        public void CopiesLevelSettings()
+        {
+            TestMap a = new(root, "A"), b = new(root, "B");
+            File.WriteAllText(Path.Combine(a.Path, "Config.json"), "{ /* comment */ \"use_legacy_water\": false, \"Use_Legacy_Ground\": true, \"Trains\": [ {} ], \"RequiredWorkshopFileIds\": [ 1, 2 ], }");
+            File.WriteAllText(Path.Combine(b.Path, "Config.json"), "{ \"Gravity\": 5, \"RequiredWorkshopFileIds\": [ 2, 3 ] }");
+            Merge(a, b);
+
+            JObject config = JObject.Parse(File.ReadAllText(Path.Combine(OutputPath, "Config.json")));
+            Assert.True(JToken.DeepEquals(JObject.Parse("{ \"Use_Legacy_Water\": false, \"Use_Legacy_Ground\": false, \"RequiredWorkshopFileIds\": [ 1, 2, 3 ] }"), config), config.ToString());
+        }
+
+        [Fact]
+        public void RefusesMapsWithOnlyOldTerrain()
+        {
+            TestMap map = new(root, "A");
+            File.WriteAllText(Path.Combine(map.Path, "Terrain/Heightmap.png"), "");
+            Assert.Empty(ConfigResolver.Resolve(CreateConfig(map)));
+
+            Directory.Delete(Path.Combine(map.Path, "Landscape"), true);
+            Assert.Contains("old format", Assert.Single(ConfigResolver.Resolve(CreateConfig(map))));
         }
 
         [Fact]
