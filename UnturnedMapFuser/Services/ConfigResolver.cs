@@ -52,9 +52,13 @@ namespace UnturnedMapFuser.Services
                     continue;
                 }
 
-                if (!Directory.Exists(Path.Combine(map.Path, "Landscape", "Heightmaps")))
+                if (LevelConfig.HasOnlyOldTerrain(map.Path))
                 {
-                    Log.Warning($"[{map.Name}]: The map has no terrain or it's in the old format. Open and save it in the Unturned editor to include the terrain");
+                    errors.Add($"[{map.Name}]: The terrain is saved in an old format. Open the map in the Unturned editor, save it and try again");
+                }
+                else if (!Directory.Exists(Path.Combine(map.Path, "Landscape", "Heightmaps")))
+                {
+                    Log.Warning($"[{map.Name}]: The map has no terrain");
                 }
 
                 if (IsSameOrInside(config.OutputMap.Path, map.Path) || IsSameOrInside(map.Path, config.OutputMap.Path))

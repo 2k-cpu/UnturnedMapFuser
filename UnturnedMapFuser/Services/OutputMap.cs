@@ -87,6 +87,16 @@ namespace UnturnedMapFuser.Services
                 Log.Information($"Created a new {Size} map in {config.Path}");
             }
 
+            if (!File.Exists(CombinePath(LevelConfig.FileName)) && MapLibrary.IsCreatedByTool(config.Path))
+            {
+                List<string> paths = copyMaps.Select(x => x.Config.Path).ToList();
+                // The sea level is in Lighting.dat, so the settings have to be from the same map
+                string mainPath = paths.FirstOrDefault(x => File.Exists(Path.Combine(x, "Environment", "Lighting.dat"))) ?? paths[0];
+                LevelConfig.Create(config.Path, mainPath, paths);
+            }
+
+            LevelConfig.MarkTerrainAsConverted(config.Path);
+
             foreach (string file in SharedFiles.Where(x => !File.Exists(CombinePath(x))))
             {
                 CopyMap source = copyMaps.FirstOrDefault(x => File.Exists(Path.Combine(x.Config.Path, file)));

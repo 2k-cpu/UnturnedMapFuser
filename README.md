@@ -111,13 +111,16 @@ If maps overlap, the terrain and foliage come from the one that is later in the 
 ## Finish the map in the editor
 
 * **Lighting and road textures** come from the first map that has them, because a map can have only one set. Roads that use a road asset keep their look.
+* **Map settings** like water and weather come from the same map. If it has a `Config.json`, they are copied to the `Config.json` of the merged map. Add credits, trains and loadouts there yourself.
 * **Water:** if more than one map has sea level water, keep only one of the volumes. UnturnedMapFuser warns you about it.
 * **Edges:** smooth the terrain where maps meet, and bake navigation again if zombies should walk across.
 * **Chart and satellite images** of the map have to be created again.
 
 ## Troubleshooting
 
-* **Terrain, trees or foliage are missing or look different.** The map was probably saved by an old version of Unturned. Open and save it in the editor, then merge again.
+* **The merged map is flat.** Version 1.0.0 had this problem. Merge again with a newer version into the same name.
+* **"The terrain is saved in an old format".** Open that map in the Unturned editor, save it and try again.
+* **Trees or foliage are missing or look different.** The map was probably saved by an old version of Unturned. Open and save it in the editor, then merge again.
 * **"this tool supports up to..."** The map was saved by a newer version of Unturned with a format UnturnedMapFuser does not know yet. The output map was not changed.
 * **UnturnedMapFuser did not find your maps.** Open "Add maps from another folder" and paste the path of the Unturned folder.
 * **Something else.** The details are in `log.txt`, next to `UnturnedMapFuser.exe`.
