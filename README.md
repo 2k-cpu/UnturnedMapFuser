@@ -12,7 +12,7 @@ It supports the map formats of **Unturned 3.26.3.17**, and maps saved by older v
 
 ## Quick start
 
-1. Download `UnturnedMapFuser.exe` from [Releases](https://github.com/2k-cpu/UnturnedMapFuser/releases) and put it in its own folder. If there is no release yet, [build it from source](#build-from-source).
+1. Download `UnturnedMapFuser.exe` from [Releases](https://github.com/2k-cpu/UnturnedMapFuser/releases) and put it in its own folder.
 2. Double-click it. The app opens in your browser and finds your Unturned and Workshop maps by itself.
 3. Click the maps you want to merge, and drag them where you want them on the grid.
 4. Give the new map a name and click **Merge maps**.
@@ -130,6 +130,8 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 dotnet test
 dotnet publish UnturnedMapFuser -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 ```
+
+To publish a new release, raise `<Version>` in `UnturnedMapFuser/UnturnedMapFuser.csproj`, update `docs/release-notes.md` and merge to `master`. GitHub builds the app and publishes it.
 
 ## Maps made with this tool
 
