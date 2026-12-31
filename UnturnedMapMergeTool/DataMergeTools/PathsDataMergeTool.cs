@@ -21,7 +21,7 @@ namespace UnturnedMapMergeTool.DataMergeTools
 
         public override void CombineAndSaveData(OutputMap outputMap)
         {
-            byte saveDataVersion = 5;
+            byte saveDataVersion = 6;
             ushort count = (ushort)Data.Sum(x => x.Content.PathLines.Count);
             PathsDataContent content = new(saveDataVersion, count);
 
@@ -33,7 +33,8 @@ namespace UnturnedMapMergeTool.DataMergeTools
                     {
                         Material = pathLine.Material,
                         Joints = new(),
-                        NewLoop = pathLine.NewLoop
+                        NewLoop = pathLine.NewLoop,
+                        RoadAssetGuid = pathLine.RoadAssetGuid
                     };
 
                     //pathLine.Material = dataItem.CopyMap.ApplyMaterialShift(pathLine.Material);
@@ -60,7 +61,8 @@ namespace UnturnedMapMergeTool.DataMergeTools
 
                     shiftedPathLine.Count = (ushort)shiftedPathLine.Joints.Count;
 
-                    if (shiftedPathLine.Count > 0)
+                    // Unturned does not save roads with a single joint
+                    if (shiftedPathLine.Count > 1)
                     {
                         content.PathLines.Add(shiftedPathLine);
                     }                    
@@ -79,6 +81,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Environment/Paths.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             PathsDataContent content = PathsDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

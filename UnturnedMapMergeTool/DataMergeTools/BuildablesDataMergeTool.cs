@@ -63,6 +63,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Level/Buildables.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             BuildableDataContent content = BuildableDataContent.FromFile(fileNamePath);
 
             File.WriteAllText($"buildables_{copyMap.Config.Name}.json", JsonConvert.SerializeObject(content, Formatting.Indented));

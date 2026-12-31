@@ -2,12 +2,16 @@
 using System;
 using System.Collections.Generic;
 using UnturnedMapMergeTool.Models.Contents.Vehicles;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class VehiclesDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 4;
+
         public VehiclesDataContent(byte saveDataVersion, byte tablesCount, ushort spawnpointsCount)
         {
             SaveDataVersion = saveDataVersion;
@@ -72,11 +76,12 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static VehiclesDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             VehiclesDataContent content = new();
             
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
             
             if (content.SaveDataVersion > 1 && content.SaveDataVersion < 3)
             {

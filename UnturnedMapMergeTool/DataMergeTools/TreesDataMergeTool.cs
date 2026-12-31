@@ -1,5 +1,6 @@
 ﻿using Newtonsoft.Json;
 using Serilog;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -9,6 +10,7 @@ using UnturnedMapMergeTool.Models.Contents;
 using UnturnedMapMergeTool.Models.Contents.Trees;
 using UnturnedMapMergeTool.Services;
 using UnturnedMapMergeTool.Unturned;
+using UnturnedMapMergeTool.Unturned.Unity;
 
 namespace UnturnedMapMergeTool.DataMergeTools
 {
@@ -18,7 +20,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
 
         public override void CombineAndSaveData(OutputMap outputMap)
         {
-            byte saveDataVersion = 6;
+            // Rotation and scale of trees older than version 8 are calculated by Unturned from the tree asset,
+            // so write the oldest version that can hold the data of every map
+            byte saveDataVersion = Data.Select(x => x.Content.SaveDataTreesVersion).Append((byte)6).Max();
+            int missingGuidCount = 0;
+            int convertedCount = 0;
             TreesDataContent content = new(saveDataVersion);
 
             foreach (CopyMapData<TreesDataContent> dataItem in Data)
@@ -32,12 +38,26 @@ namespace UnturnedMapMergeTool.DataMergeTools
                         continue;
                     }
 
+                    if (saveDataVersion >= 7 && treeData.Guid == Guid.Empty)
+                    {
+                        missingGuidCount++;
+                        continue;
+                    }
+
+                    if (saveDataVersion >= 8 && treeData.Rotation == null)
+                    {
+                        ApplyLegacyRotationAndScale(treeData);
+                        convertedCount++;
+                    }
+
                     TreeData shiftedTreeData = new()
                     {
                         Position = treeData.Position,
                         Guid = treeData.Guid,
                         AssetId = treeData.AssetId,
-                        IsGenerated = treeData.IsGenerated
+                        IsGenerated = treeData.IsGenerated,
+                        Rotation = treeData.Rotation,
+                        Scale = treeData.Scale
                     };
 
                     dataItem.CopyMap.ApplyPositionShift(shiftedTreeData.Position);
@@ -54,6 +74,16 @@ namespace UnturnedMapMergeTool.DataMergeTools
                 }
             }
 
+            if (missingGuidCount > 0)
+            {
+                Log.Warning($"Skipped {missingGuidCount} trees without a GUID. Open and save their map in the Unturned editor, then merge again to include them");
+            }
+
+            if (convertedCount > 0)
+            {
+                Log.Warning($"{convertedCount} trees were saved by an older version of Unturned and got the default scale. Open and save their map in the Unturned editor, then merge again to get the exact one");
+            }
+
             string treesSavePath = outputMap.CombinePath("Terrain/Trees.dat");
 
             content.SaveToFile(treesSavePath);
@@ -61,9 +91,24 @@ namespace UnturnedMapMergeTool.DataMergeTools
             Log.Information($"Combined and saved {content.TreeRegions.Sum(x => x.Count)} trees");
         }
 
+        // Same as ResourceAsset.GetLegacyRotationAndScale in Unturned, with the default values of the asset
+        private static void ApplyLegacyRotationAndScale(TreeData treeData)
+        {
+            float sin = MathF.Sin((treeData.Position.x + 4096f) * 32f + (treeData.Position.z + 4096f) * 32f);
+            float angleDeviation = sin * 5f;
+
+            treeData.Rotation = new EulerAngles(angleDeviation, sin * 360f, 0f);
+            treeData.Scale = new Vector3(1.1f, 1.1f, 1.1f);
+        }
+
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Terrain/Trees.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             TreesDataContent content = TreesDataContent.FromFile(fileNamePath);
 
             // Write to json file for debug
@@ -77,7 +122,7 @@ namespace UnturnedMapMergeTool.DataMergeTools
 
             Data.Add(dataItem);
 
-            int treesCount = content.TreeRegions.Sum(x => x.Count);
+            int treesCount = content.TreeRegions.Sum(x => x.Trees.Count);
             Log.Information($"Read {treesCount} trees");
         }
     }

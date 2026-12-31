@@ -2,6 +2,7 @@
 using System.Data;
 using UnturnedMapMergeTool.Models.Contents.Paths;
 using UnturnedMapMergeTool.Models.Contents.Trees;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 using UnturnedMapMergeTool.Unturned.Unity;
 
@@ -9,6 +10,9 @@ namespace UnturnedMapMergeTool.Models.Contents
 {
     public class PathsDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 6;
+
         public PathsDataContent(byte saveDataPathsVersion, ushort count)
         {
             SaveDataPathsVersion = saveDataPathsVersion;
@@ -39,6 +43,7 @@ namespace UnturnedMapMergeTool.Models.Contents
                 river.writeUInt16(pathLine.Count);
                 river.writeByte(pathLine.Material);
                 river.writeBoolean(pathLine.NewLoop);
+                river.writeGUID(pathLine.RoadAssetGuid);
 
                 foreach (PathJointData pathJoin in pathLine.Joints)
                 {
@@ -56,11 +61,12 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static PathsDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             PathsDataContent content = new();
 
             content.SaveDataPathsVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataPathsVersion, NewestSaveDataVersion);
             content.Count = river.readUInt16();
             content.PathLines = new List<PathLineData>();
 
@@ -72,6 +78,10 @@ namespace UnturnedMapMergeTool.Models.Contents
                 pathLine.Count = river.readUInt16();
                 pathLine.Material = river.readByte();
                 pathLine.NewLoop = content.SaveDataPathsVersion > 2 && river.readBoolean();
+                if (content.SaveDataPathsVersion >= 6)
+                {
+                    pathLine.RoadAssetGuid = river.readGUID();
+                }
                 pathLine.Joints = new List<PathJointData>();
                 
                 for (ushort j = 0; j < pathLine.Count; j++)

@@ -2,12 +2,16 @@
 using System.Linq;
 using UnturnedMapMergeTool.Models.Contents.Buildables;
 using UnturnedMapMergeTool.Models.Contents.Objects;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class BuildableDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 12;
+
         public byte SaveDataVersion { get; set; }
         public List<BuildableRegionData> BuildableRegions { get; set; }
 
@@ -65,11 +69,12 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static BuildableDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             BuildableDataContent content = new();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
 
             content.BuildableRegions = new List<BuildableRegionData>();
 

@@ -79,6 +79,11 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Spawns/Animals.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             AnimalsDataContent content = AnimalsDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

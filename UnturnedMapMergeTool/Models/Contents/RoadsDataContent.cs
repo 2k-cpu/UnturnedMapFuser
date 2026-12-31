@@ -1,11 +1,15 @@
 ﻿using System.Collections.Generic;
 using UnturnedMapMergeTool.Models.Contents.Roads;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class RoadsDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 2;
+
         public RoadsDataContent()
         {
 
@@ -44,12 +48,13 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static RoadsDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             RoadsDataContent content = new();
             content.Materials = new List<RoadMaterialData>();
 
             content.SaveDataRoadsVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataRoadsVersion, NewestSaveDataVersion);
             content.Count = river.readByte();
 
             for (int i = 0; i < content.Count; i++)

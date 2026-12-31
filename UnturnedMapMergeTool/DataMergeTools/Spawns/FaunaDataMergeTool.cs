@@ -18,7 +18,7 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
         public override void CombineAndSaveData(OutputMap outputMap)
         {
             byte saveDataVersion = 3;
-            byte tablesCount = (byte)Data.Sum(x => x.Content.TablesCount);
+            byte tablesCount = checked((byte)Data.Sum(x => x.Content.TablesCount));
             ushort spawnpointsCount = (ushort)Data.Sum(x => x.Content.SpawnPointsCount);
 
             FaunaDataContent content = new(saveDataVersion, tablesCount, spawnpointsCount);
@@ -53,6 +53,8 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
                 }
             }
 
+            content.SpawnPointsCount = (ushort)content.SpawnPoints.Count;
+
             string savePath = outputMap.CombinePath("Spawns/Fauna.dat");
 
             content.SaveToFile(savePath);
@@ -66,6 +68,11 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Spawns/Fauna.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             FaunaDataContent content = FaunaDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

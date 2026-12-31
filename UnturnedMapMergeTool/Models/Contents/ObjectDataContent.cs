@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using UnturnedMapMergeTool.Models.Contents.Objects;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 using UnturnedMapMergeTool.Unturned.Unity;
 
@@ -8,6 +9,9 @@ namespace UnturnedMapMergeTool.Models.Contents
 {
     public class ObjectDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 12;
+
         public byte SaveDataVersion { get; set; }
         public CSteamID SteamID { get; set; }
         public uint AvailableInstanceId { get; set; }
@@ -81,11 +85,12 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static ObjectDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             ObjectDataContent content = new();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
             
 
             if (content.SaveDataVersion <= 0)
@@ -164,6 +169,9 @@ namespace UnturnedMapMergeTool.Models.Contents
                         {
                             objectData.CustomMaterialOverride = river.readGUID();
                             objectData.MaterialIndexOverride =  river.readInt32();
+                        } else
+                        {
+                            objectData.MaterialIndexOverride = -1;
                         }
 
                         if (content.SaveDataVersion >= 12)

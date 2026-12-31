@@ -4,12 +4,16 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UnturnedMapMergeTool.Models.Contents.Bounds;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class BoundsDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 1;
+
         public BoundsDataContent(byte saveDataVersion, byte count)
         {
             SaveDataVersion = saveDataVersion;
@@ -46,12 +50,13 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static BoundsDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             BoundsDataContent content = new();
             content.Bounds = new();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
             content.Count = river.readByte();
 
             for (int i = 0; i < content.Count; i++)
