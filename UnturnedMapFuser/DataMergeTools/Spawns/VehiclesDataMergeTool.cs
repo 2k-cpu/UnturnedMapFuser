@@ -44,7 +44,8 @@ namespace UnturnedMapFuser.DataMergeTools.Spawns
                     }
 
                     vehicleSpawnpoint.Type = (byte)(vehicleSpawnpoint.Type + startTableId);
-                    dataItem.CopyMap.ApplyPositionShift(vehicleSpawnpoint.Point);
+                    dataItem.CopyMap.TransformPosition(vehicleSpawnpoint.Point);
+                    vehicleSpawnpoint.Angle = dataItem.CopyMap.Rotation.RotateHalfAngle(vehicleSpawnpoint.Angle);
 
                     if (dataItem.CopyMap.IsOutputMapBorder(vehicleSpawnpoint.Point))
                     {

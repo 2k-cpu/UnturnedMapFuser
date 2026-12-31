@@ -71,6 +71,11 @@ namespace UnturnedMapFuser.Services
                     errors.Add($"[{map.Name}]: StartCoordinate is missing");
                 }
 
+                if (!MapRotation.IsValid(map.Rotation))
+                {
+                    errors.Add($"[{map.Name}]: Rotation has to be 0, 90, 180 or 270");
+                }
+
                 map.Size ??= LevelFile.ReadSize(map.Path);
                 if (map.Size == null)
                 {
@@ -124,13 +129,15 @@ namespace UnturnedMapFuser.Services
             {
                 CopyMapConfig map = config.Maps[i];
                 int tiles = TilesHelper.GetTilesCount(map.Size.Value);
+                MapRotation rotation = new(map.Rotation);
 
                 for (int x = 0; x < tiles; x++)
                 {
                     for (int y = 0; y < tiles; y++)
                     {
-                        int targetX = x + map.StartCoordinate.X;
-                        int targetY = y + map.StartCoordinate.Y;
+                        (int rotatedX, int rotatedY) = rotation.RotateTile(TilesHelper.IndexToTile(x, map.Size.Value), TilesHelper.IndexToTile(y, map.Size.Value));
+                        int targetX = TilesHelper.TileToIndex(rotatedX, map.Size.Value) + map.StartCoordinate.X;
+                        int targetY = TilesHelper.TileToIndex(rotatedY, map.Size.Value) + map.StartCoordinate.Y;
                         bool isBypassed = map.BypassTiles?.Any(t => t.X == x && t.Y == y) ?? false;
 
                         if (isBypassed || targetX < 0 || targetY < 0 || targetX >= size || targetY >= size)
@@ -166,7 +173,7 @@ namespace UnturnedMapFuser.Services
             builder.AppendLine("      " + string.Join(' ', Enumerable.Range(0, size)));
             for (int i = 0; i < config.Maps.Count; i++)
             {
-                builder.AppendLine($"  {GetSymbol(i)} = {config.Maps[i].Name} ({config.Maps[i].Size})");
+                builder.AppendLine($"  {GetSymbol(i)} = {config.Maps[i].Name} ({config.Maps[i].Size}{(config.Maps[i].Rotation == 0 ? "" : $", turned {config.Maps[i].Rotation} degrees")})");
             }
 
             return builder.ToString();

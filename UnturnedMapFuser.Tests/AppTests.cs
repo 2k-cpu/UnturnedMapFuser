@@ -23,7 +23,7 @@ namespace UnturnedMapFuser.Tests
         public async Task InitializeAsync()
         {
             a = new TestMap(MapsPath, "A");
-            b = new TestMap(MapsPath, "B");
+            b = new TestMap(MapsPath, "B", withTerrain: true);
 
             MergeJob job = new();
             Log.Logger = new LoggerConfiguration().WriteTo.Sink(job).CreateLogger();
@@ -52,7 +52,7 @@ namespace UnturnedMapFuser.Tests
         {
             name,
             size = "Large",
-            maps = new[] { new { path = a.Path, x = 0, y = 0 }, new { path = b.Path, x = 2, y = 2 } }
+            maps = new[] { new { path = a.Path, x = 0, y = 0, rotation = 0 }, new { path = b.Path, x = 2, y = 2, rotation = 90 } }
         };
 
         private async Task<JObject> WaitForMergeAsync()
@@ -92,6 +92,7 @@ namespace UnturnedMapFuser.Tests
             JToken layout = (await SendAsync("/api/state")).Body["layout"];
             Assert.Equal("Merged", (string)layout["name"]);
             Assert.Equal(2, (int)layout["maps"][1]["x"]);
+            Assert.Equal(90, (int)layout["maps"][1]["rotation"]);
         }
 
         [Theory]

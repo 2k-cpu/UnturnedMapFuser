@@ -42,7 +42,7 @@ namespace UnturnedMapFuser.DataMergeTools.Spawns
                     }
 
                     animalSpawnPoint.Type = (byte)(animalSpawnPoint.Type + startTableId);
-                    dataItem.CopyMap.ApplyPositionShift(animalSpawnPoint.Point);
+                    dataItem.CopyMap.TransformPosition(animalSpawnPoint.Point);
 
                     if (dataItem.CopyMap.IsOutputMapBorder(animalSpawnPoint.Point))
                     {

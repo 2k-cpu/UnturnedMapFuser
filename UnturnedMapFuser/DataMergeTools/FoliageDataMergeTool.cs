@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnturnedMapFuser.Abstractions;
+using UnturnedMapFuser.Helpers;
 using UnturnedMapFuser.Services;
 
 namespace UnturnedMapFuser.DataMergeTools
@@ -22,8 +23,10 @@ namespace UnturnedMapFuser.DataMergeTools
 
         // Matrix of 16 floats and a "clear when baked" boolean. The position is in the last column of the matrix
         private const int InstanceSize = 16 * sizeof(float) + 1;
-        private const int PositionXOffset = 12 * sizeof(float);
-        private const int PositionZOffset = 14 * sizeof(float);
+        private const int MatrixColumns = 4;
+        private const int MatrixColumnSize = 4 * sizeof(float);
+        private const int PositionOffset = 3 * MatrixColumnSize;
+        private const int ZOffset = 2 * sizeof(float);
 
         private readonly List<CopyMap> copyMaps = new();
 
@@ -131,10 +134,13 @@ namespace UnturnedMapFuser.DataMergeTools
                     continue;
                 }
 
-                int tileX = x + (targetX - landscapeX) * FoliageTilesPerLandscapeTile;
-                int tileY = y + (targetY - landscapeY) * FoliageTilesPerLandscapeTile;
-                float shiftX = (targetX - landscapeX) * LandscapeTileSize;
-                float shiftZ = (targetY - landscapeY) * LandscapeTileSize;
+                // The map is turned around 0, 0 and then moved
+                (int rotatedX, int rotatedY) = copyMap.Rotation.RotateTile(x, y);
+                (int rotatedLandscapeX, int rotatedLandscapeY) = copyMap.Rotation.RotateTile(landscapeX, landscapeY);
+                int tileX = rotatedX + (targetX - rotatedLandscapeX) * FoliageTilesPerLandscapeTile;
+                int tileY = rotatedY + (targetY - rotatedLandscapeY) * FoliageTilesPerLandscapeTile;
+                float shiftX = (targetX - rotatedLandscapeX) * LandscapeTileSize;
+                float shiftZ = (targetY - rotatedLandscapeY) * LandscapeTileSize;
 
                 tiles.Add((tileX, tileY, writer.BaseStream.Position));
                 reader.BaseStream.Position = tilesStart + offset;
@@ -171,18 +177,25 @@ namespace UnturnedMapFuser.DataMergeTools
                     reader.BaseStream.ReadExactly(instances);
                     for (int start = 0; start < instances.Length; start += InstanceSize)
                     {
-                        ShiftSingle(instances, start + PositionXOffset, shiftX);
-                        ShiftSingle(instances, start + PositionZOffset, shiftZ);
+                        TransformInstance(instances.AsSpan(start, InstanceSize), copyMap.Rotation, shiftX, shiftZ);
                     }
                     writer.Write(instances);
                 }
             }
         }
 
-        private static void ShiftSingle(byte[] bytes, int index, float shift)
+        private static void TransformInstance(Span<byte> instance, MapRotation rotation, float shiftX, float shiftZ)
         {
-            Span<byte> span = bytes.AsSpan(index, sizeof(float));
-            BitConverter.TryWriteBytes(span, BitConverter.ToSingle(span) + shift);
+            // The first columns are the directions of the axes and the last one is the position
+            for (int column = rotation.IsNone ? MatrixColumns - 1 : 0; column < MatrixColumns; column++)
+            {
+                Span<byte> x = instance.Slice(column * MatrixColumnSize, sizeof(float));
+                Span<byte> z = instance.Slice(column * MatrixColumnSize + ZOffset, sizeof(float));
+                (float rotatedX, float rotatedZ) = rotation.RotatePoint(BitConverter.ToSingle(x), BitConverter.ToSingle(z));
+                bool isPosition = column * MatrixColumnSize == PositionOffset;
+                BitConverter.TryWriteBytes(x, isPosition ? rotatedX + shiftX : rotatedX);
+                BitConverter.TryWriteBytes(z, isPosition ? rotatedZ + shiftZ : rotatedZ);
+            }
         }
     }
 }

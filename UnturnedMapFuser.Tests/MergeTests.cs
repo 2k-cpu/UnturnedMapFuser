@@ -12,7 +12,7 @@ using Xunit;
 
 namespace UnturnedMapFuser.Tests
 {
-    public sealed class MergeTests : IDisposable
+    public sealed partial class MergeTests : IDisposable
     {
         private readonly string root = Directory.CreateTempSubdirectory("unturnedmapfuser").FullName;
         private string OutputPath => Path.Combine(root, "Merged");

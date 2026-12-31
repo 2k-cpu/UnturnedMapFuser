@@ -51,7 +51,8 @@ namespace UnturnedMapFuser.DataMergeTools
                         continue;
                     }
 
-                    flagItem.CopyMap.ApplyPositionShift(flag.Point);
+                    flagItem.CopyMap.TransformPosition(flag.Point);
+                    (flag.Width, flag.Height) = flagItem.CopyMap.Rotation.RotateSize(flag.Width, flag.Height);
 
                     if (flagItem.CopyMap.IsOutputMapBorder(flag.Point))
                     {

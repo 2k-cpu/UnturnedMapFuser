@@ -12,6 +12,7 @@ using UnturnedMapFuser.Models.Contents.Paths;
 using UnturnedMapFuser.Models.Contents.Trees;
 using UnturnedMapFuser.Services;
 using UnturnedMapFuser.Unturned;
+using UnturnedMapFuser.Unturned.Unity;
 
 namespace UnturnedMapFuser.DataMergeTools
 {
@@ -54,7 +55,11 @@ namespace UnturnedMapFuser.DataMergeTools
                             continue;
                         }
 
-                        dataItem.CopyMap.ApplyPositionShift(shiftedPathJoint.Vertex);
+                        dataItem.CopyMap.TransformPosition(shiftedPathJoint.Vertex);
+                        foreach (Vector3 tangent in shiftedPathJoint.Tangents.Where(x => x != null))
+                        {
+                            dataItem.CopyMap.Rotation.RotatePoint(tangent);
+                        }
                         shiftedPathLine.Joints.Add(shiftedPathJoint);
                     }
 

@@ -39,7 +39,7 @@ namespace UnturnedMapFuser.DataMergeTools.Spawns
                         Type = itemSpawnpoint.Type
                     };
 
-                    dataItem.CopyMap.ApplyPositionShift(shiftedItemSpawnpoint.Point);
+                    dataItem.CopyMap.TransformPosition(shiftedItemSpawnpoint.Point);
 
                     if (dataItem.CopyMap.IsOutputMapBorder(shiftedItemSpawnpoint.Point))
                     {

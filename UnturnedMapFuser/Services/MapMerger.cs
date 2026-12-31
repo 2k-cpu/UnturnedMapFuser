@@ -48,6 +48,12 @@ namespace UnturnedMapFuser.Services
             foreach (CopyMap copyMap in copyMaps)
             {
                 Log.Information($"Reading {copyMap.Config.Name}");
+                if (!copyMap.Rotation.IsNone)
+                {
+                    Log.Information($"[{copyMap.Config.Name}]: Turning the map {copyMap.Rotation.Degrees} degrees clockwise");
+                }
+
+                copyMap.CheckTiles();
                 foreach (IDataMergeTool tool in tools)
                 {
                     tool.ReadData(copyMap);

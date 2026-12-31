@@ -45,7 +45,7 @@ namespace UnturnedMapFuser.DataMergeTools.Spawns
                         Type = zombieSpawnpoint.Type
                     };
 
-                    dataItem.CopyMap.ApplyPositionShift(shiftedZombieSpawnpoint.Point);
+                    dataItem.CopyMap.TransformPosition(shiftedZombieSpawnpoint.Point);
 
                     if (dataItem.CopyMap.IsOutputMapBorder(shiftedZombieSpawnpoint.Point))
                     {

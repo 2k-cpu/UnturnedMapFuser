@@ -57,7 +57,8 @@ namespace UnturnedMapFuser.DataMergeTools
                         IsOwnedCullingVolumeAllowed = objectData.IsOwnedCullingVolumeAllowed
                     };                    
 
-                    dataItem.CopyMap.ApplyPositionShift(shiftedObjectData.Position);
+                    dataItem.CopyMap.TransformPosition(shiftedObjectData.Position);
+                    dataItem.CopyMap.Rotation.RotateAngles(shiftedObjectData.Rotation);
 
                     if (!Regions.tryGetCoordinate(shiftedObjectData.Position, out byte regionX, out byte regionY))
                     {

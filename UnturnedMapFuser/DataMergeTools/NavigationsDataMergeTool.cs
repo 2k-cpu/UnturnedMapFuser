@@ -42,6 +42,7 @@ namespace UnturnedMapFuser.DataMergeTools
                     }
 
                     NavigationsDataContent content = NavigationsDataContent.FromFile(fileNamePath);
+                    content.Rotate(copyMap.Rotation);
                     content.ApplyPositionShift(copyMap.ShiftX, copyMap.ShiftY);
                     content.SaveToFile(outputMap.CombinePath($"Environment/Navigation_{copyMap.FlagsStartIndex + i}.dat"));
                     count++;

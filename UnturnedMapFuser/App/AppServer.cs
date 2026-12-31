@@ -37,6 +37,7 @@ namespace UnturnedMapFuser.App
             public string Path { get; set; }
             public int X { get; set; }
             public int Y { get; set; }
+            public int Rotation { get; set; }
             public bool WithBorders { get; set; }
             public bool IgnoreAirdropNodes { get; set; }
             public bool IgnoreArenaNodes { get; set; }
@@ -131,6 +132,7 @@ namespace UnturnedMapFuser.App
                         Path = Path.TrimEndingDirectorySeparator(x.Path),
                         x.StartCoordinate.X,
                         x.StartCoordinate.Y,
+                        x.Rotation,
                         x.WithBorders,
                         x.IgnoreAirdropNodes,
                         x.IgnoreArenaNodes
@@ -211,6 +213,7 @@ namespace UnturnedMapFuser.App
                 {
                     Path = x.Path,
                     StartCoordinate = new Coordinate() { X = x.X, Y = x.Y },
+                    Rotation = x.Rotation,
                     WithBorders = x.WithBorders,
                     IgnoreAirdropNodes = x.IgnoreAirdropNodes,
                     IgnoreArenaNodes = x.IgnoreArenaNodes
