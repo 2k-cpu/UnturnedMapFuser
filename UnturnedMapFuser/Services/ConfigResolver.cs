@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using UnturnedMapFuser.Helpers;
+using UnturnedMapFuser.Models;
 using UnturnedMapFuser.Models.Configs;
 using UnturnedMapFuser.Models.Enums;
 using UnturnedMapFuser.Unturned;
@@ -14,6 +15,12 @@ namespace UnturnedMapFuser.Services
     /// <summary>Fills in optional settings and finds mistakes before anything is written</summary>
     public static class ConfigResolver
     {
+        /// <summary>How far a map can be raised or lowered, in meters</summary>
+        public const int MaxHeight = 500;
+
+        /// <summary>The terrain of a map can change at most this far from its edge, in meters</summary>
+        public const int MaxBlendDistance = 256;
+
         /// <summary>Returns a list of errors. The config is ready to use only when it's empty</summary>
         public static List<string> Resolve(Config config)
         {
@@ -52,7 +59,11 @@ namespace UnturnedMapFuser.Services
                     continue;
                 }
 
-                if (LevelConfig.HasOnlyOldTerrain(map.Path))
+                if (!map.Copies(EMapContent.Terrain))
+                {
+                    // Nothing to check
+                }
+                else if (LevelConfig.HasOnlyOldTerrain(map.Path))
                 {
                     errors.Add($"[{map.Name}]: The terrain is saved in an old format. Open the map in the Unturned editor, save it and try again");
                 }
@@ -76,10 +87,33 @@ namespace UnturnedMapFuser.Services
                     errors.Add($"[{map.Name}]: Rotation has to be 0, 90, 180 or 270");
                 }
 
+                if (!(Math.Abs(map.Height) <= MaxHeight))
+                {
+                    errors.Add($"[{map.Name}]: Height has to be between -{MaxHeight} and {MaxHeight}");
+                }
+
                 map.Size ??= LevelFile.ReadSize(map.Path);
                 if (map.Size == null)
                 {
                     errors.Add($"[{map.Name}]: Could not read the size from Level.dat, set Size in the config");
+                }
+            }
+
+            if (config.OutputMap.BlendDistance is < 0 or > MaxBlendDistance)
+            {
+                errors.Add($"BlendDistance has to be between 0 and {MaxBlendDistance}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(config.OutputMap.LightingFrom))
+            {
+                CopyMapConfig lightingMap = config.Maps.FirstOrDefault(config.OutputMap.IsLightingFrom);
+                if (lightingMap == null)
+                {
+                    errors.Add($"LightingFrom is {config.OutputMap.LightingFrom}, but there is no such map in the config");
+                }
+                else if (!File.Exists(Path.Combine(lightingMap.Path ?? "", LightingFile.FileName)))
+                {
+                    errors.Add($"[{lightingMap.Name}]: The map has no {LightingFile.FileName}, so the lighting can't be from it");
                 }
             }
 
@@ -88,17 +122,26 @@ namespace UnturnedMapFuser.Services
                 return errors;
             }
 
-            int neededTiles = config.Maps.Max(x => Math.Max(x.StartCoordinate.X, x.StartCoordinate.Y) + TilesHelper.GetTilesCount(x.Size.Value));
+            foreach (CopyMapConfig map in config.Maps.Where(x => GetTiles(x).Count == 0))
+            {
+                errors.Add($"[{map.Name}]: All tiles of the map are left out");
+            }
+
+            if (errors.Count > 0)
+            {
+                return errors;
+            }
+
+            int neededTiles = config.Maps.SelectMany(GetTiles).Max(x => Math.Max(x.X, x.Y)) + 1;
             config.OutputMap.Size ??= LevelFile.ReadSize(config.OutputMap.Path) ?? GetSmallestSize(neededTiles);
             EMapSize outputSize = config.OutputMap.Size.Value;
             int outputTiles = TilesHelper.GetTilesCount(outputSize);
 
             foreach (CopyMapConfig map in config.Maps)
             {
-                int tiles = TilesHelper.GetTilesCount(map.Size.Value);
-                if (map.StartCoordinate.X < 0 || map.StartCoordinate.Y < 0
-                    || map.StartCoordinate.X + tiles > outputTiles || map.StartCoordinate.Y + tiles > outputTiles)
+                if (GetTiles(map).Any(x => x.X < 0 || x.Y < 0 || x.X >= outputTiles || x.Y >= outputTiles))
                 {
+                    int tiles = TilesHelper.GetTilesCount(map.Size.Value);
                     Log.Warning($"[{map.Name}]: {tiles}x{tiles} tiles at {map.StartCoordinate} do not fit in the {outputSize} output map ({outputTiles}x{outputTiles} tiles), the rest is outside of the border");
                 }
 
@@ -128,33 +171,20 @@ namespace UnturnedMapFuser.Services
             for (int i = 0; i < config.Maps.Count; i++)
             {
                 CopyMapConfig map = config.Maps[i];
-                int tiles = TilesHelper.GetTilesCount(map.Size.Value);
-                MapRotation rotation = new(map.Rotation);
-
-                for (int x = 0; x < tiles; x++)
+                foreach ((int x, int y) in GetTiles(map).Where(t => t.X >= 0 && t.Y >= 0 && t.X < size && t.Y < size))
                 {
-                    for (int y = 0; y < tiles; y++)
+                    CopyMapConfig previous = owners[x, y] == 0 ? null : config.Maps[owners[x, y] - 1];
+                    bool hasTerrain = map.Copies(EMapContent.Terrain);
+
+                    // Without its terrain, a map only adds to the one that is already there
+                    if (previous != null && hasTerrain && previous.Copies(EMapContent.Terrain) && !overlaps.Contains((previous.Name, map.Name)))
                     {
-                        (int rotatedX, int rotatedY) = rotation.RotateTile(TilesHelper.IndexToTile(x, map.Size.Value), TilesHelper.IndexToTile(y, map.Size.Value));
-                        int targetX = TilesHelper.TileToIndex(rotatedX, map.Size.Value) + map.StartCoordinate.X;
-                        int targetY = TilesHelper.TileToIndex(rotatedY, map.Size.Value) + map.StartCoordinate.Y;
-                        bool isBypassed = map.BypassTiles?.Any(t => t.X == x && t.Y == y) ?? false;
+                        overlaps.Add((previous.Name, map.Name));
+                    }
 
-                        if (isBypassed || targetX < 0 || targetY < 0 || targetX >= size || targetY >= size)
-                        {
-                            continue;
-                        }
-
-                        if (owners[targetX, targetY] != 0)
-                        {
-                            (string, string) pair = (config.Maps[owners[targetX, targetY] - 1].Name, map.Name);
-                            if (!overlaps.Contains(pair))
-                            {
-                                overlaps.Add(pair);
-                            }
-                        }
-
-                        owners[targetX, targetY] = i + 1;
+                    if (previous == null || hasTerrain)
+                    {
+                        owners[x, y] = i + 1;
                     }
                 }
             }
@@ -177,6 +207,31 @@ namespace UnturnedMapFuser.Services
             }
 
             return builder.ToString();
+        }
+
+        /// <summary>Tiles of the output map that a map is copied to, counted from the bottom left corner like StartCoordinate</summary>
+        private static List<(int X, int Y)> GetTiles(CopyMapConfig map)
+        {
+            EMapSize size = map.Size.Value;
+            int count = TilesHelper.GetTilesCount(size);
+            MapRotation rotation = new(map.Rotation);
+            List<(int X, int Y)> tiles = new();
+
+            for (int x = 0; x < count; x++)
+            {
+                for (int y = 0; y < count; y++)
+                {
+                    if (map.BypassTiles?.Contains(new Coordinate() { X = x, Y = y }) ?? false)
+                    {
+                        continue;
+                    }
+
+                    (int rotatedX, int rotatedY) = rotation.RotateTile(TilesHelper.IndexToTile(x, size), TilesHelper.IndexToTile(y, size));
+                    tiles.Add((TilesHelper.TileToIndex(rotatedX, size) + map.StartCoordinate.X, TilesHelper.TileToIndex(rotatedY, size) + map.StartCoordinate.Y));
+                }
+            }
+
+            return tiles;
         }
 
         private static char GetSymbol(int index) => index < 26 ? (char)('A' + index) : '#';

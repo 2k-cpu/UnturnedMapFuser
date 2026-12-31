@@ -8,6 +8,7 @@ using UnturnedMapFuser.Helpers;
 using UnturnedMapFuser.Models;
 using UnturnedMapFuser.Models.Contents;
 using UnturnedMapFuser.Models.Contents.Nodes;
+using UnturnedMapFuser.Models.Enums;
 using UnturnedMapFuser.Services;
 
 namespace UnturnedMapFuser.DataMergeTools
@@ -32,12 +33,14 @@ namespace UnturnedMapFuser.DataMergeTools
                         continue;
                     }
 
-                    if (dataItem.CopyMap.Config.IgnoreAirdropNodes && node.Type == 5)
+                    EMapContent nodeContent = node.Type switch
                     {
-                        continue;
-                    }
-
-                    if (dataItem.CopyMap.Config.IgnoreArenaNodes && node.Type == 3)
+                        0 => EMapContent.Locations,
+                        3 => EMapContent.Arenas,
+                        5 => EMapContent.Airdrops,
+                        _ => EMapContent.Zones
+                    };
+                    if (!dataItem.CopyMap.Config.Copies(nodeContent))
                     {
                         continue;
                     }

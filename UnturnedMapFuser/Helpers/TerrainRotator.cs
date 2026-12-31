@@ -7,8 +7,7 @@ namespace UnturnedMapFuser.Helpers
     /// <summary>Turns the content of landscape tile files. The formats are from LandscapeTile in Unturned</summary>
     public static class TerrainRotator
     {
-        // Neighboring tiles share their edge, so there is one more point than cells
-        private const int HeightmapResolution = 257;
+        private const int HeightmapResolution = HeightmapFile.Resolution;
         private const int HeightSize = sizeof(ushort);
         private const int SplatmapResolution = 256;
         private const int SplatmapLayers = 8;

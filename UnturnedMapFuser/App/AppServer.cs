@@ -25,22 +25,19 @@ namespace UnturnedMapFuser.App
     /// </summary>
     public class AppServer : IAsyncDisposable
     {
-        public class MergeRequest
+        public class AlignRequest
         {
-            public string Name { get; set; }
-            public EMapSize Size { get; set; }
-            public List<MergeRequestMap> Maps { get; set; }
+            public AppLayout Layout { get; set; }
+            /// <summary>Index of the map to move</summary>
+            public int Map { get; set; }
+            /// <summary>Line up the sea instead of the ground</summary>
+            public bool Water { get; set; }
         }
 
-        public class MergeRequestMap
+        public class SaveRequest
         {
-            public string Path { get; set; }
-            public int X { get; set; }
-            public int Y { get; set; }
-            public int Rotation { get; set; }
-            public bool WithBorders { get; set; }
-            public bool IgnoreAirdropNodes { get; set; }
-            public bool IgnoreArenaNodes { get; set; }
+            public string Name { get; set; }
+            public AppLayout Layout { get; set; }
         }
 
         private static readonly string[] ImageNames = { "Map.png", "Chart.png", "Preview.png", "Level.png", "Icon.png" };
@@ -49,6 +46,7 @@ namespace UnturnedMapFuser.App
         private readonly MapLibrary library;
         private readonly MergeJob job;
         private readonly string configPath;
+        private readonly LayoutStore layouts;
         private readonly WebApplication app;
 
         /// <summary>Address of the page, including the token</summary>
@@ -59,6 +57,7 @@ namespace UnturnedMapFuser.App
             this.library = library;
             this.job = job;
             this.configPath = configPath;
+            layouts = new LayoutStore(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(configPath)), "layouts"));
 
             WebApplicationBuilder builder = WebApplication.CreateSlimBuilder();
             builder.Logging.ClearProviders();
@@ -73,6 +72,10 @@ namespace UnturnedMapFuser.App
             app.MapGet("/api/merge", () => Json(job.GetStatus()));
             app.MapPost("/api/folders", AddFolderAsync);
             app.MapPost("/api/merge", StartMergeAsync);
+            app.MapPost("/api/align", AlignAsync);
+            app.MapPost("/api/layouts/save", SaveLayoutAsync);
+            app.MapPost("/api/layouts/open", OpenLayoutAsync);
+            app.MapPost("/api/layouts/delete", DeleteLayoutAsync);
         }
 
         public Task StartAsync() => app.StartAsync();
@@ -108,41 +111,10 @@ namespace UnturnedMapFuser.App
             {
                 library.MapsDirectory,
                 Maps = library.Maps.Select(x => new { x.Name, x.Path, x.Size, x.IsWorkshop, HasImage = FindImage(x.Path) != null }),
-                Layout = ReadLayout()
+                // The last layout, or a config written by hand
+                Layout = LayoutStore.ReadConfig(configPath),
+                Layouts = layouts.GetNames()
             };
-        }
-
-        // The last layout, or a config written by hand
-        private object ReadLayout()
-        {
-            try
-            {
-                if (!File.Exists(configPath))
-                {
-                    return null;
-                }
-
-                Config config = JsonConvert.DeserializeObject<Config>(File.ReadAllText(configPath));
-                return new
-                {
-                    Name = Path.GetFileName(Path.TrimEndingDirectorySeparator(config.OutputMap?.Path ?? "")),
-                    config.OutputMap?.Size,
-                    Maps = config.Maps.Where(x => x.Path != null && x.StartCoordinate != null).Select(x => new
-                    {
-                        Path = Path.TrimEndingDirectorySeparator(x.Path),
-                        x.StartCoordinate.X,
-                        x.StartCoordinate.Y,
-                        x.Rotation,
-                        x.WithBorders,
-                        x.IgnoreAirdropNodes,
-                        x.IgnoreArenaNodes
-                    })
-                };
-            }
-            catch (JsonException)
-            {
-                return null;
-            }
         }
 
         private IResult GetImage(string path)
@@ -178,25 +150,26 @@ namespace UnturnedMapFuser.App
 
         private async Task<IResult> StartMergeAsync(HttpRequest request)
         {
-            MergeRequest merge = await ReadJsonAsync<MergeRequest>(request);
-            string name = merge.Name?.Trim();
+            AppLayout layout = await ReadJsonAsync<AppLayout>(request);
+            layout.Name = layout.Name?.Trim();
+            string name = layout.Name;
 
             if (library.MapsDirectory == null)
             {
                 return Error("Unturned was not found. Add the folder of the game first");
             }
 
-            if (string.IsNullOrEmpty(name) || name.Trim('.').Length == 0 || name.EndsWith('.') || name.IndexOfAny("<>:\"/\\|?*".ToCharArray()) >= 0 || name.Any(char.IsControl))
+            if (!LayoutStore.IsValidName(name))
             {
                 return Error("Give the new map a name without special characters");
             }
 
-            if (merge.Maps == null || merge.Maps.Count == 0)
+            if (layout.Maps == null || layout.Maps.Count == 0)
             {
                 return Error("Add at least one map to the grid");
             }
 
-            if (merge.Maps.Any(x => library.Maps.All(y => y.Path != x.Path)))
+            if (layout.Maps.Any(x => library.Maps.All(y => y.Path != x.Path)))
             {
                 return Error("One of the maps is no longer there. Reload the page");
             }
@@ -207,19 +180,7 @@ namespace UnturnedMapFuser.App
                 return Error($"There already is a map called {name}. Choose a different name, so it doesn't get replaced");
             }
 
-            Config config = new()
-            {
-                Maps = merge.Maps.Select(x => new CopyMapConfig()
-                {
-                    Path = x.Path,
-                    StartCoordinate = new Coordinate() { X = x.X, Y = x.Y },
-                    Rotation = x.Rotation,
-                    WithBorders = x.WithBorders,
-                    IgnoreAirdropNodes = x.IgnoreAirdropNodes,
-                    IgnoreArenaNodes = x.IgnoreArenaNodes
-                }).ToList(),
-                OutputMap = new OutputMapConfig() { Path = outputPath, Size = merge.Size }
-            };
+            Config config = layout.ToConfig(library.MapsDirectory);
 
             // Before resolving, so the file has only what was chosen
             string configJson = config.ToJson();
@@ -237,6 +198,77 @@ namespace UnturnedMapFuser.App
 
             File.WriteAllText(configPath, configJson);
             return Json(new { config.OutputMap.Path });
+        }
+
+        private async Task<IResult> AlignAsync(HttpRequest request)
+        {
+            AlignRequest align = await ReadJsonAsync<AlignRequest>(request);
+            if (align.Map < 0 || align.Map >= align.Layout.Maps.Count || align.Layout.Maps.Any(x => library.Maps.All(y => y.Path != x.Path)))
+            {
+                return Error("One of the maps is no longer there. Reload the page");
+            }
+
+            // Nothing is written, so the name doesn't matter
+            align.Layout.Name = "Merged";
+            Config config = align.Layout.ToConfig(null);
+            List<string> errors = ConfigResolver.Resolve(config);
+            if (errors.Count > 0)
+            {
+                return Error(string.Join(". ", errors));
+            }
+
+            CopyMapConfig map = config.Maps[align.Map];
+            try
+            {
+                float? height = align.Water ? HeightMatcher.MatchWater(config, map) : HeightMatcher.MatchGround(config, map);
+                return height != null ? Json(new { Height = height }) : Error(align.Water
+                    ? "This needs a sea on this map and on another one"
+                    : "Put the map next to another one first, so their edges touch");
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                return Error(e.Message);
+            }
+        }
+
+        private async Task<IResult> SaveLayoutAsync(HttpRequest request)
+        {
+            SaveRequest save = await ReadJsonAsync<SaveRequest>(request);
+            return ChangeLayouts(save.Name?.Trim(), name =>
+            {
+                save.Layout.Name ??= "";
+                layouts.Save(name, save.Layout.ToConfig(library.MapsDirectory));
+            });
+        }
+
+        private async Task<IResult> OpenLayoutAsync(HttpRequest request)
+        {
+            string name = (await ReadJsonAsync<Dictionary<string, string>>(request)).GetValueOrDefault("name");
+            AppLayout layout = LayoutStore.IsValidName(name) ? layouts.Read(name) : null;
+            return layout == null ? Error("This layout can't be read") : Json(layout);
+        }
+
+        private async Task<IResult> DeleteLayoutAsync(HttpRequest request)
+        {
+            return ChangeLayouts((await ReadJsonAsync<Dictionary<string, string>>(request)).GetValueOrDefault("name"), layouts.Delete);
+        }
+
+        private IResult ChangeLayouts(string name, Action<string> change)
+        {
+            if (!LayoutStore.IsValidName(name))
+            {
+                return Error("Give the layout a name without special characters");
+            }
+
+            try
+            {
+                change(name);
+                return Json(new { Layouts = layouts.GetNames() });
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Error(e.Message);
+            }
         }
 
         private static async Task<T> ReadJsonAsync<T>(HttpRequest request)

@@ -95,6 +95,48 @@ namespace UnturnedMapFuser.Tests
             Assert.Equal(90, (int)layout["maps"][1]["rotation"]);
         }
 
+        [Fact]
+        public async Task SavesLayouts()
+        {
+            object layout = new
+            {
+                name = "Merged", size = "Large", blendDistance = 64, lightingFrom = b.Path,
+                maps = new object[]
+                {
+                    new { path = a.Path, x = 0, y = 0 },
+                    new { path = b.Path, x = 2, y = -1, rotation = 90, height = -4.5, leaveOut = new[] { "Loot", "Terrain" }, skippedTiles = new[] { new { x = 1, y = 0 } } }
+                }
+            };
+            Assert.Equal(new[] { "My map" }, (await SendAsync("/api/layouts/save", new { name = " My map ", layout })).Body["layouts"].Values<string>());
+            Assert.Equal(new[] { "My map" }, (await SendAsync("/api/state")).Body["layouts"].Values<string>());
+
+            JObject opened = (await SendAsync("/api/layouts/open", new { name = "My map" })).Body;
+            Assert.Equal(("Merged", "Large", 64, b.Path), ((string)opened["name"], (string)opened["size"], (int)opened["blendDistance"], (string)opened["lightingFrom"]));
+            JToken map = opened["maps"][1];
+            Assert.Equal((2, -1, 90, -4.5f), ((int)map["x"], (int)map["y"], (int)map["rotation"], (float)map["height"]));
+            Assert.Equal(new[] { "Loot", "Terrain" }, map["leaveOut"].Values<string>());
+            Assert.Equal(1, (int)Assert.Single(map["skippedTiles"])["x"]);
+
+            foreach (string name in new[] { "../config", "", ".." })
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("/api/layouts/save", new { name, layout })).Status);
+                Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("/api/layouts/open", new { name })).Status);
+                Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("/api/layouts/delete", new { name })).Status);
+            }
+
+            Assert.Empty((await SendAsync("/api/layouts/delete", new { name = "My map" })).Body["layouts"]);
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("/api/layouts/open", new { name = "My map" })).Status);
+        }
+
+        [Fact]
+        public async Task MatchesTheGroundOnlyOfMapsThatTouch()
+        {
+            object CreateAlign(int x) => new { map = 1, layout = new { size = "Large", maps = new[] { new { path = b.Path, x = 0, y = 0 }, new { path = b.Path, x, y = 0 } } } };
+            var (status, body) = await SendAsync("/api/align", CreateAlign(2));
+            Assert.True(status == HttpStatusCode.OK && body["height"].Type == JTokenType.Float, body.ToString());
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync("/api/align", CreateAlign(0))).Status);
+        }
+
         [Theory]
         [InlineData("B")]
         [InlineData("")]
