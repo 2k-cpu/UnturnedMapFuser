@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using UnturnedMapFuser.Abstractions;
 using UnturnedMapFuser.Models;
+using UnturnedMapFuser.Models.Enums;
 using UnturnedMapFuser.Services;
 using UnturnedMapFuser.Unturned;
 using UnturnedMapFuser.Unturned.Unity;
@@ -49,7 +50,10 @@ namespace UnturnedMapFuser.DataMergeTools
                     {
                         // Unturned uses only one landscape per map
                         landscape ??= hierarchyItem;
-                        AddLandscapeTiles(copyMap, item, landscapeTiles);
+                        if (copyMap.Config.Copies(EMapContent.Terrain))
+                        {
+                            AddLandscapeTiles(copyMap, item, landscapeTiles);
+                        }
                         continue;
                     }
 
@@ -59,8 +63,7 @@ namespace UnturnedMapFuser.DataMergeTools
                         continue;
                     }
 
-                    if (copyMap.Config.IgnoreAirdropNodes && type == "SDG.Unturned.AirdropDevkitNode"
-                        || copyMap.Config.IgnoreArenaNodes && type == "SDG.Unturned.ArenaCompactorVolume")
+                    if (!copyMap.Config.Copies(GetContent(type)))
                     {
                         continue;
                     }
@@ -69,6 +72,7 @@ namespace UnturnedMapFuser.DataMergeTools
                     if (positionTable != null)
                     {
                         Vector3 position = new(ReadSingle(positionTable, "X"), ReadSingle(positionTable, "Y"), ReadSingle(positionTable, "Z"));
+                        float originalY = position.y;
 
                         if (copyMap.IsOriginalPositionBypassed(position))
                         {
@@ -76,7 +80,8 @@ namespace UnturnedMapFuser.DataMergeTools
                             continue;
                         }
 
-                        copyMap.TransformPosition(position);
+                        // A volume can be as big as the whole map, so the ground at its center says nothing about it
+                        copyMap.TransformPosition(position, followGround: type?.EndsWith("Volume") != true);
 
                         if (copyMap.IsOutputMapBorder(position))
                         {
@@ -85,6 +90,10 @@ namespace UnturnedMapFuser.DataMergeTools
                         }
 
                         positionTable["X"] = position.x.ToString(CultureInfo.InvariantCulture);
+                        if (position.y != originalY)
+                        {
+                            positionTable["Y"] = position.y.ToString(CultureInfo.InvariantCulture);
+                        }
                         positionTable["Z"] = position.z.ToString(CultureInfo.InvariantCulture);
                         RotateItem(copyMap, item);
                     }
@@ -204,6 +213,20 @@ namespace UnturnedMapFuser.DataMergeTools
         private static string GetTypeName(KeyValueTable hierarchyItem)
         {
             return hierarchyItem.GetString("Type")?.Split(',')[0].Trim();
+        }
+
+        private static EMapContent GetContent(string type)
+        {
+            return type switch
+            {
+                "SDG.Unturned.AirdropDevkitNode" => EMapContent.Airdrops,
+                "SDG.Unturned.ArenaCompactorVolume" => EMapContent.Arenas,
+                "SDG.Unturned.LocationDevkitNode" => EMapContent.Locations,
+                "SDG.Framework.Water.WaterVolume" => EMapContent.Water,
+                "SDG.Framework.Foliage.FoliageVolume" => EMapContent.Foliage,
+                "SDG.Unturned.CullingVolume" => EMapContent.Objects,
+                _ => EMapContent.Zones
+            };
         }
 
         private static void RotateItem(CopyMap copyMap, KeyValueTable item)

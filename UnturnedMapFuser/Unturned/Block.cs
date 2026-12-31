@@ -608,7 +608,7 @@ namespace UnturnedMapFuser.Unturned
         {
             int dstOffset = this.step;
             int count = bytes.Length;
-            Buffer.BlockCopy(bytes, 0, Block.buffer, dstOffset, count);
+            Buffer.BlockCopy(bytes, 0, this.buffer, dstOffset, count);
         }
 
         // Token: 0x060022A8 RID: 8872 RVA: 0x0008F5EC File Offset: 0x0008D7EC
@@ -616,9 +616,9 @@ namespace UnturnedMapFuser.Unturned
         {
             byte[] bytes = Encoding.UTF8.GetBytes(value);
             byte b = (byte)bytes.Length;
-            Block.buffer[this.step] = b;
+            this.buffer[this.step] = b;
             this.step++;
-            Buffer.BlockCopy(bytes, 0, Block.buffer, this.step, (int)b);
+            Buffer.BlockCopy(bytes, 0, this.buffer, this.step, (int)b);
             this.step += (int)b;
         }
 
@@ -637,7 +637,7 @@ namespace UnturnedMapFuser.Unturned
         public void writeBoolean(bool value)
         {
             byte[] bytes = BitConverter.GetBytes(value);
-            Block.buffer[this.step] = bytes[0];
+            this.buffer[this.step] = bytes[0];
             this.step++;
         }
 
@@ -648,13 +648,13 @@ namespace UnturnedMapFuser.Unturned
             ushort num = (ushort)Mathf.CeilToInt((float)values.Length / 8f);
             for (ushort num2 = 0; num2 < num; num2 += 1)
             {
-                Block.buffer[this.step + (int)num2] = 0;
+                this.buffer[this.step + (int)num2] = 0;
                 byte b = 0;
                 while (b < 8 && (int)(num2 * 8 + (ushort)b) < values.Length)
                 {
                     if (values[(int)(num2 * 8 + (ushort)b)])
                     {
-                        byte[] array = Block.buffer;
+                        byte[] array = this.buffer;
                         int num3 = this.step + (int)num2;
                         array[num3] |= Types.SHIFTS[(int)b];
                     }
@@ -667,7 +667,7 @@ namespace UnturnedMapFuser.Unturned
         // Token: 0x060022AC RID: 8876 RVA: 0x0008F738 File Offset: 0x0008D938
         public void writeByte(byte value)
         {
-            Block.buffer[this.step] = value;
+            this.buffer[this.step] = value;
             this.step++;
         }
 
@@ -681,14 +681,14 @@ namespace UnturnedMapFuser.Unturned
             if (this.longBinaryData)
             {
                 this.writeInt32(values.Length);
-                Buffer.BlockCopy(values, 0, Block.buffer, this.step, values.Length);
+                Buffer.BlockCopy(values, 0, this.buffer, this.step, values.Length);
                 this.step += values.Length;
                 return;
             }
             byte b = (byte)values.Length;
-            Block.buffer[this.step] = b;
+            this.buffer[this.step] = b;
             this.step++;
-            Buffer.BlockCopy(values, 0, Block.buffer, this.step, (int)b);
+            Buffer.BlockCopy(values, 0, this.buffer, this.step, (int)b);
             this.step += (int)b;
         }
 
@@ -991,7 +991,7 @@ namespace UnturnedMapFuser.Unturned
             if (this.block == null)
             {
                 size = this.step;
-                return Block.buffer;
+                return this.buffer;
             }
             size = this.block.Length;
             return this.block;
@@ -1002,7 +1002,7 @@ namespace UnturnedMapFuser.Unturned
         {
             if (this.block == null)
             {
-                return Hash.SHA1(Block.buffer);
+                return Hash.SHA1(this.buffer);
             }
             return Hash.SHA1(this.block);
         }
@@ -1063,7 +1063,7 @@ namespace UnturnedMapFuser.Unturned
         public static readonly int BUFFER_SIZE = 65535;
 
         // Token: 0x0400109B RID: 4251
-        public static byte[] buffer = new byte[Block.BUFFER_SIZE];
+        private readonly byte[] buffer = new byte[Block.BUFFER_SIZE];
 
         // Token: 0x0400109C RID: 4252
         private static object[][] objects = new object[][]

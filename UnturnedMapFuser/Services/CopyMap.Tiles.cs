@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using UnturnedMapFuser.Helpers;
 using UnturnedMapFuser.Models;
@@ -17,6 +18,11 @@ namespace UnturnedMapFuser.Services
 
         public void CopyAllTiles()
         {
+            if (!config.Copies(EMapContent.Terrain))
+            {
+                return;
+            }
+
             foreach ((string directory, ETileType tileType) in TileDirectories)
             {
                 CopyTilesFromDirectory(directory, tileType);
@@ -52,10 +58,44 @@ namespace UnturnedMapFuser.Services
             return true;
         }
 
-        /// <summary>Finds terrain files that can't be turned before anything is written</summary>
+        private bool IsRaised(ETileType tileType) => config.Height != 0 && tileType == ETileType.Heightmap;
+
+        /// <summary>Content of a terrain file, turned and raised</summary>
+        public byte[] ReadTile(string path, ETileType tileType)
+        {
+            byte[] bytes = File.ReadAllBytes(path);
+            if (bytes.Length < TerrainRotator.GetFileSize(tileType))
+            {
+                throw new InvalidDataException($"{path} is damaged or in an unknown format. Open and save the map in the Unturned editor, then try again");
+            }
+
+            bytes = Rotation.IsNone ? bytes : TerrainRotator.Rotate(bytes, tileType, Rotation);
+            return IsRaised(tileType) ? HeightmapFile.Raise(bytes, config.Height) : bytes;
+        }
+
+        /// <summary>Paths of the heightmaps that are copied, by their tile in the output map</summary>
+        public Dictionary<(int X, int Y), string> FindHeightmaps()
+        {
+            Dictionary<(int X, int Y), string> tiles = new();
+            string directoryPath = Path.Combine(config.Path, TileDirectories[0].Directory);
+            if (config.Copies(EMapContent.Terrain) && Directory.Exists(directoryPath))
+            {
+                foreach (string path in Directory.EnumerateFiles(directoryPath).Where(x => TerrainRotator.IsUsed(Path.GetFileName(x), ETileType.Heightmap)))
+                {
+                    TileFileInfo tile = TileFileInfo.FromFileName(Path.GetFileName(path), ETileType.Heightmap);
+                    if (TryGetTargetTile(tile.OriginalTileX, tile.OriginalTileY, out int targetX, out int targetY))
+                    {
+                        tiles[(targetX, targetY)] = path;
+                    }
+                }
+            }
+            return tiles;
+        }
+
+        /// <summary>Finds terrain files that can't be turned, raised or smoothed before anything is written</summary>
         public void CheckTiles()
         {
-            if (Rotation.IsNone)
+            if (!config.Copies(EMapContent.Terrain))
             {
                 return;
             }
@@ -63,7 +103,8 @@ namespace UnturnedMapFuser.Services
             foreach ((string directory, ETileType tileType) in TileDirectories)
             {
                 string directoryPath = Path.Combine(config.Path, directory);
-                if (!Directory.Exists(directoryPath))
+                bool isChanged = !Rotation.IsNone || IsRaised(tileType) || outputMap.Config.BlendDistance > 0 && tileType == ETileType.Heightmap;
+                if (!isChanged || !Directory.Exists(directoryPath))
                 {
                     continue;
                 }
@@ -74,7 +115,7 @@ namespace UnturnedMapFuser.Services
                     if (TryGetTargetTile(tile.OriginalTileX, tile.OriginalTileY, out _, out _)
                         && TerrainRotator.IsUsed(file.Name, tileType) && file.Length < TerrainRotator.GetFileSize(tileType))
                     {
-                        throw new InvalidDataException($"{file.FullName} is damaged or in an unknown format, so the map can't be turned. Open and save the map in the Unturned editor, then try again");
+                        throw new InvalidDataException($"{file.FullName} is damaged or in an unknown format, so the map can't be turned, raised or smoothed. Open and save the map in the Unturned editor, then try again");
                     }
                 }
             }
@@ -106,13 +147,13 @@ namespace UnturnedMapFuser.Services
                 string targetFileName = string.Format(fileInfo.FileNameFormat, targetTileX, targetTileY);
                 string targetFileNamePath = Path.Combine(outputDirectoryPath, targetFileName);
 
-                if (Rotation.IsNone)
+                if (Rotation.IsNone && !IsRaised(tileType))
                 {
                     File.Copy(fileNamePath, targetFileNamePath, true);
                 }
                 else if (TerrainRotator.IsUsed(fileName, tileType))
                 {
-                    File.WriteAllBytes(targetFileNamePath, TerrainRotator.Rotate(File.ReadAllBytes(fileNamePath), tileType, Rotation));
+                    File.WriteAllBytes(targetFileNamePath, ReadTile(fileNamePath, tileType));
                 }
                 copiedCount++;
 

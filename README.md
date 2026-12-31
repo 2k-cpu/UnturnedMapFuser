@@ -6,7 +6,7 @@ UnturnedMapFuser merges multiple [Unturned](https://store.steampowered.com/app/3
 
 It supports the map formats of **Unturned 3.26.3.17**, and maps saved by older versions. It was previously called Unturned Map Merge Tool.
 
-![UnturnedMapFuser with three maps placed on the grid](docs/app.png)
+![UnturnedMapFuser with four maps placed on the grid](docs/app.png)
 
 *The map images here are placeholders. The app shows the real images of your maps.*
 
@@ -19,6 +19,20 @@ It supports the map formats of **Unturned 3.26.3.17**, and maps saved by older v
 5. Open the new map in the Unturned editor and [finish it](#finish-the-map-in-the-editor).
 
 Your original maps are never changed. If you merge into the same name again, the previous version is moved to the `backups` folder. Your layout is remembered for the next time.
+
+### Customize the merge
+
+Select a map on the grid to change these for it:
+
+* **Height** raises or lowers the map with everything on it. **Match ground** lines it up with the maps that touch it, and **Match sea** lines up its sea with the sea of another map.
+* **Squares to copy** crops the map. Click a square to leave it out. The rest can be moved right up to the edge of the grid.
+* **What to copy** leaves out parts of the map, for example its loot, roads or water. Without its terrain, a map only adds its objects and spawns to the map below it.
+
+These are for the whole merged map, at the top:
+
+* **Smooth edges** removes the cliffs where maps meet. Objects, trees, roads, grass and spawns near the edge move with the ground. Volumes like water and safezones stay at their height.
+* **Lighting and weather** picks the map they come from. The sea level of maps without water volumes and the weather settings in `Config.json` come with them. A picked map also replaces the lighting of a map you merged before, while **From the first map** keeps it.
+* **Layouts** saves what is on the grid under a name, so you can work on more than one project. They are in the `layouts` folder, and each one also works as a config for the command line.
 
 The app runs only on your computer and nothing is uploaded. Windows may warn you about the file because it is not signed. If it does, click **More info** and then **Run anyway**.
 
@@ -84,9 +98,12 @@ Only the paths and start coordinates are required. Use double backslashes in pat
 | `Rotation` | `0` | Degrees to turn the map clockwise: `0`, `90`, `180` or `270` |
 | `WithBorders` | `false` | Also copy what is outside of the playable area |
 | `BypassTiles` | None | Tiles of this map to leave out, like `[{ "X": 0, "Y": 1 }]`. Count them before the map is turned |
-| `IgnoreAirdropNodes` | `false` | Leave out airdrops |
-| `IgnoreArenaNodes` | `false` | Leave out arena circles |
+| `Height` | `0` | Meters to raise the map, or to lower it when negative. Up to 500 |
+| `LeaveOut` | None | Parts that are not copied, like `["Loot", "Roads"]`. They are listed below |
+| `IgnoreAirdropNodes`, `IgnoreArenaNodes` | `false` | Older way to leave out `Airdrops` and `Arenas` |
 | `ShiftX`, `ShiftY` | From `StartCoordinate` | Position shift in meters. You don't need to set it |
+
+`LeaveOut` can have `Terrain`, `Foliage`, `Objects`, `Trees`, `Roads`, `Loot`, `Zombies`, `Navigation`, `Vehicles`, `Animals`, `PlayerSpawns`, `Water`, `Zones`, `Locations`, `Airdrops` and `Arenas`. Foliage is never copied without the terrain, and zombies only spawn where there is navigation.
 
 **Output map**
 
@@ -94,6 +111,8 @@ Only the paths and start coordinates are required. Use double backslashes in pat
 | --- | --- | --- |
 | `Path` | | Folder of the merged map. A new map is created if it does not exist |
 | `Size` | From `Level.dat`, or the smallest that fits | Size of the merged map |
+| `BlendDistance` | `0` | Meters from the edges between maps where the terrain is smoothed, up to 256. The app starts with 64 |
+| `LightingFrom` | First map, if the output map has none | Name or path of the map that the lighting and weather come from |
 
 If maps overlap, the terrain and foliage come from the one that is later in the config, but objects and spawns come from both.
 
@@ -111,10 +130,10 @@ If maps overlap, the terrain and foliage come from the one that is later in the 
 
 ## Finish the map in the editor
 
-* **Lighting and road textures** come from the first map that has them, because a map can have only one set. Roads that use a road asset keep their look.
-* **Map settings** like water and weather come from the same map. If it has a `Config.json`, they are copied to the `Config.json` of the merged map. Add credits, trains and loadouts there yourself.
+* **Lighting and road textures** come from one map, because a map can have only one set. You can choose the map for the lighting. The road textures are from the first map whose roads are copied. Roads that use a road asset keep their look.
+* **Map settings** like water and weather come from the same map as the lighting. If it has a `Config.json`, they are copied to the `Config.json` of the merged map. Add credits, trains and loadouts there yourself.
 * **Water:** if more than one map has sea level water, keep only one of the volumes. UnturnedMapFuser warns you about it.
-* **Edges:** smooth the terrain where maps meet, and bake navigation again if zombies should walk across.
+* **Edges:** check the ground, buildings and roads where maps meet. Smoothing changes the heights, but not the ground textures. Bake navigation again if zombies should walk across.
 * **Turned maps:** the sun and the compass are the same for the whole merged map, so they don't turn with it.
 * **Chart and satellite images** of the map have to be created again.
 

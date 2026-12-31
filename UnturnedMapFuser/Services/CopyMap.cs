@@ -64,12 +64,17 @@ namespace UnturnedMapFuser.Services
         }
 
         /// <summary>Moves a position from the original map to the output map</summary>
-        public void TransformPosition(Vector3 position)
+        /// <param name="followGround">Also move it with the ground that was smoothed near the edge of the map</param>
+        public void TransformPosition(Vector3 position, bool followGround = true)
         {
             Rotation.RotatePoint(position);
             position.x += ShiftX;
             position.z += ShiftY;
+            position.y += config.Height + (followGround ? GetGroundChange(position.x, position.z) : 0);
         }
+
+        /// <summary>How much the ground moved up at a position in the output map because of smoothing, in meters</summary>
+        public float GetGroundChange(float x, float z) => outputMap.GetGroundChange(this, x, z);
 
         public byte MaterialShift { get; set; } = 0;
 

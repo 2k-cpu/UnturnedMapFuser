@@ -1,10 +1,13 @@
 using Serilog;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnturnedMapFuser.Abstractions;
 using UnturnedMapFuser.DataMergeTools;
 using UnturnedMapFuser.DataMergeTools.Spawns;
+using UnturnedMapFuser.Models.Configs;
+using UnturnedMapFuser.Models.Enums;
 
 namespace UnturnedMapFuser.Services
 {
@@ -22,26 +25,27 @@ namespace UnturnedMapFuser.Services
             // zombies before their spawnpoints in animals
             // flags before bounds and navigations, which have to match the copied flags
             // foliage before hierarchy, which lists the foliage tiles
-            List<IDataMergeTool> tools = new()
+            List<(IDataMergeTool Tool, Func<CopyMapConfig, bool> IsUsedFor)> tools = new()
             {
-                new ObjectsDataMergeTool(),
-                new BuildablesDataMergeTool(),
-                new TreesDataMergeTool(),
-                new RoadsDataMergeTool(),
-                new PathsDataMergeTool(),
-                new NodesDataMergeTool(),
-                new FlagsDataMergeTool(),
-                new BoundsDataMergeTool(),
-                new NavigationsDataMergeTool(),
-                new ItemsDataMergeTool(),
-                new ZombiesDataMergeTool(),
-                new AnimalsDataMergeTool(),
-                new PlayersDataMergeTool(),
-                new FaunaDataMergeTool(),
-                new VehiclesDataMergeTool(),
-                new JarsDataMergeTool(),
-                new FoliageDataMergeTool(),
-                new HierarchyDataMergeTool()
+                (new ObjectsDataMergeTool(), x => x.Copies(EMapContent.Objects)),
+                (new BuildablesDataMergeTool(), x => x.Copies(EMapContent.Objects)),
+                (new TreesDataMergeTool(), x => x.Copies(EMapContent.Trees)),
+                (new RoadsDataMergeTool(), x => x.Copies(EMapContent.Roads)),
+                (new PathsDataMergeTool(), x => x.Copies(EMapContent.Roads)),
+                (new NodesDataMergeTool(), _ => true),
+                (new FlagsDataMergeTool(), x => x.Copies(EMapContent.Navigation)),
+                (new BoundsDataMergeTool(), x => x.Copies(EMapContent.Navigation)),
+                (new NavigationsDataMergeTool(), x => x.Copies(EMapContent.Navigation)),
+                // Zombies drop items from the same tables
+                (new ItemsDataMergeTool(), x => x.Copies(EMapContent.Loot) || x.Copies(EMapContent.Zombies)),
+                (new ZombiesDataMergeTool(), x => x.Copies(EMapContent.Zombies)),
+                (new AnimalsDataMergeTool(), x => x.Copies(EMapContent.Zombies)),
+                (new PlayersDataMergeTool(), x => x.Copies(EMapContent.PlayerSpawns)),
+                (new FaunaDataMergeTool(), x => x.Copies(EMapContent.Animals)),
+                (new VehiclesDataMergeTool(), x => x.Copies(EMapContent.Vehicles)),
+                (new JarsDataMergeTool(), x => x.Copies(EMapContent.Loot)),
+                (new FoliageDataMergeTool(), x => x.Copies(EMapContent.Foliage)),
+                (new HierarchyDataMergeTool(), _ => true)
             };
 
             // Read all maps first, so the output map is not touched if one of them can't be read
@@ -52,9 +56,17 @@ namespace UnturnedMapFuser.Services
                 {
                     Log.Information($"[{copyMap.Config.Name}]: Turning the map {copyMap.Rotation.Degrees} degrees clockwise");
                 }
+                if (copyMap.Config.Height != 0)
+                {
+                    Log.Information($"[{copyMap.Config.Name}]: Moving the map {(copyMap.Config.Height > 0 ? "up" : "down")} {Math.Abs(copyMap.Config.Height)} m");
+                }
+                if (copyMap.Config.LeaveOut?.Length > 0)
+                {
+                    Log.Information($"[{copyMap.Config.Name}]: Leaving out {string.Join(", ", copyMap.Config.LeaveOut)}");
+                }
 
                 copyMap.CheckTiles();
-                foreach (IDataMergeTool tool in tools)
+                foreach (IDataMergeTool tool in tools.Where(x => x.IsUsedFor(copyMap.Config)).Select(x => x.Tool))
                 {
                     tool.ReadData(copyMap);
                 }
@@ -74,7 +86,13 @@ namespace UnturnedMapFuser.Services
                 copyMap.CopyAllTiles();
             }
 
-            foreach (IDataMergeTool tool in tools)
+            // Before everything else is moved, so it can follow the ground
+            if (config.OutputMap.BlendDistance > 0)
+            {
+                EdgeBlender.Blend(outputMap, config.OutputMap.BlendDistance);
+            }
+
+            foreach ((IDataMergeTool tool, _) in tools)
             {
                 tool.CombineAndSaveData(outputMap);
             }

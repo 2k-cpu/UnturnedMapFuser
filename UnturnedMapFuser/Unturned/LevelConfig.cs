@@ -25,12 +25,18 @@ namespace UnturnedMapFuser.Unturned
             "Is_Aurora_Borealis_Visible", "Snow_Affects_Temperature", "Weather_Override", "Has_Atmosphere", "Gravity"
         };
 
+        /// <summary>Creates the config, or replaces only the copied settings if there already is one</summary>
         /// <param name="mainMapPath">Map to copy the settings from</param>
         public static void Create(string outputPath, string mainMapPath, IEnumerable<string> mapPaths)
         {
             JObject main = Read(mainMapPath);
             List<JObject> all = mapPaths.Select(Read).ToList();
-            JObject config = new();
+            JObject config = Read(outputPath);
+            all.Add((JObject)config.DeepClone());
+            foreach (JProperty property in config.Properties().Where(x => CopiedKeys.Append(LegacyGroundKey).Append(WorkshopFilesKey).Contains(x.Name, StringComparer.OrdinalIgnoreCase)).ToList())
+            {
+                property.Remove();
+            }
 
             foreach (string key in CopiedKeys)
             {
@@ -49,7 +55,7 @@ namespace UnturnedMapFuser.Unturned
                 config[WorkshopFilesKey] = new JArray(workshopFiles);
             }
 
-            if (all.Select(UsesLegacyWater).Distinct().Count() > 1)
+            if (mapPaths.Select(UsesLegacyWater).Distinct().Count() > 1)
             {
                 Log.Warning($"Some maps have one sea for the whole map and others have water volumes. The merged map works like {Path.GetFileName(mainMapPath)}, so check the water in the editor");
             }
@@ -74,7 +80,8 @@ namespace UnturnedMapFuser.Unturned
             File.WriteAllText(Path.Combine(mapPath, "Terrain", "TerrainWasAutoConverted.txt"), "1");
         }
 
-        private static bool UsesLegacyWater(JObject config) => Get(config, LegacyWaterKey)?.Value<bool>() ?? true;
+        /// <summary>True if the map has one sea level instead of water volumes. It's the default in Unturned</summary>
+        public static bool UsesLegacyWater(string mapPath) => Get(Read(mapPath), LegacyWaterKey)?.Value<bool>() ?? true;
 
         private static JToken Get(JObject config, string key) => config.GetValue(key, StringComparison.OrdinalIgnoreCase);
 

@@ -177,15 +177,16 @@ namespace UnturnedMapFuser.DataMergeTools
                     reader.BaseStream.ReadExactly(instances);
                     for (int start = 0; start < instances.Length; start += InstanceSize)
                     {
-                        TransformInstance(instances.AsSpan(start, InstanceSize), copyMap.Rotation, shiftX, shiftZ);
+                        TransformInstance(instances.AsSpan(start, InstanceSize), copyMap, shiftX, shiftZ);
                     }
                     writer.Write(instances);
                 }
             }
         }
 
-        private static void TransformInstance(Span<byte> instance, MapRotation rotation, float shiftX, float shiftZ)
+        private static void TransformInstance(Span<byte> instance, CopyMap copyMap, float shiftX, float shiftZ)
         {
+            MapRotation rotation = copyMap.Rotation;
             // The first columns are the directions of the axes and the last one is the position
             for (int column = rotation.IsNone ? MatrixColumns - 1 : 0; column < MatrixColumns; column++)
             {
@@ -193,6 +194,12 @@ namespace UnturnedMapFuser.DataMergeTools
                 Span<byte> z = instance.Slice(column * MatrixColumnSize + ZOffset, sizeof(float));
                 (float rotatedX, float rotatedZ) = rotation.RotatePoint(BitConverter.ToSingle(x), BitConverter.ToSingle(z));
                 bool isPosition = column * MatrixColumnSize == PositionOffset;
+                if (isPosition)
+                {
+                    Span<byte> y = instance.Slice(PositionOffset + sizeof(float), sizeof(float));
+                    float change = copyMap.Config.Height + copyMap.GetGroundChange(rotatedX + shiftX, rotatedZ + shiftZ);
+                    BitConverter.TryWriteBytes(y, BitConverter.ToSingle(y) + change);
+                }
                 BitConverter.TryWriteBytes(x, isPosition ? rotatedX + shiftX : rotatedX);
                 BitConverter.TryWriteBytes(z, isPosition ? rotatedZ + shiftZ : rotatedZ);
             }

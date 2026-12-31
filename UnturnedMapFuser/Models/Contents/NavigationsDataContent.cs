@@ -69,15 +69,18 @@ namespace UnturnedMapFuser.Models.Contents
             }
         }
 
-        public void ApplyPositionShift(int shiftX, int shiftZ)
+        /// <param name="getHeight">How much to raise a position in the output map, in meters</param>
+        public void ApplyPositionShift(int shiftX, int shiftZ, Func<float, float, float> getHeight)
         {
             ForcedBoundsCenter.x += shiftX;
             ForcedBoundsCenter.z += shiftZ;
+            ForcedBoundsCenter.y += getHeight(ForcedBoundsCenter.x, ForcedBoundsCenter.z);
 
             foreach (NavmeshTileVertData vert in NavmeshTiles.SelectMany(x => x.Verts))
             {
                 vert.X += shiftX * VertexPrecision;
                 vert.Z += shiftZ * VertexPrecision;
+                vert.Y += (int)MathF.Round(getHeight((float)vert.X / VertexPrecision, (float)vert.Z / VertexPrecision) * VertexPrecision);
             }
         }
 

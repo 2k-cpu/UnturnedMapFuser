@@ -18,7 +18,7 @@ namespace UnturnedMapFuser.Unturned
             if (num > 0)
             {
                 this.fillBuffer(num);
-                return Encoding.UTF8.GetString(River.buffer, 0, num);
+                return Encoding.UTF8.GetString(this.buffer, 0, num);
             }
             return string.Empty;
         }
@@ -63,7 +63,7 @@ namespace UnturnedMapFuser.Unturned
                 return this.block.readInt16();
             }
             this.fillBuffer(2);
-            return BitConverter.ToInt16(River.buffer, 0);
+            return BitConverter.ToInt16(this.buffer, 0);
         }
 
         // Token: 0x06002392 RID: 9106 RVA: 0x0009282B File Offset: 0x00090A2B
@@ -74,7 +74,7 @@ namespace UnturnedMapFuser.Unturned
                 return this.block.readUInt16();
             }
             this.fillBuffer(2);
-            return BitConverter.ToUInt16(River.buffer, 0);
+            return BitConverter.ToUInt16(this.buffer, 0);
         }
 
         // Token: 0x06002393 RID: 9107 RVA: 0x0009285F File Offset: 0x00090A5F
@@ -85,7 +85,7 @@ namespace UnturnedMapFuser.Unturned
                 return this.block.readInt32();
             }
             this.fillBuffer(4);
-            return BitConverter.ToInt32(River.buffer, 0);
+            return BitConverter.ToInt32(this.buffer, 0);
         }
 
         // Token: 0x06002394 RID: 9108 RVA: 0x00092893 File Offset: 0x00090A93
@@ -96,7 +96,7 @@ namespace UnturnedMapFuser.Unturned
                 return this.block.readUInt32();
             }
             this.fillBuffer(4);
-            return BitConverter.ToUInt32(River.buffer, 0);
+            return BitConverter.ToUInt32(this.buffer, 0);
         }
 
         // Token: 0x06002395 RID: 9109 RVA: 0x000928C7 File Offset: 0x00090AC7
@@ -107,7 +107,7 @@ namespace UnturnedMapFuser.Unturned
                 return this.block.readSingle();
             }
             this.fillBuffer(4);
-            return BitConverter.ToSingle(River.buffer, 0);
+            return BitConverter.ToSingle(this.buffer, 0);
         }
 
         // Token: 0x06002396 RID: 9110 RVA: 0x000928FB File Offset: 0x00090AFB
@@ -118,7 +118,7 @@ namespace UnturnedMapFuser.Unturned
                 return this.block.readInt64();
             }
             this.fillBuffer(8);
-            return BitConverter.ToInt64(River.buffer, 0);
+            return BitConverter.ToInt64(this.buffer, 0);
         }
 
         // Token: 0x06002397 RID: 9111 RVA: 0x0009292F File Offset: 0x00090B2F
@@ -129,7 +129,7 @@ namespace UnturnedMapFuser.Unturned
                 return this.block.readUInt64();
             }
             this.fillBuffer(8);
-            return BitConverter.ToUInt64(River.buffer, 0);
+            return BitConverter.ToUInt64(this.buffer, 0);
         }
 
         // Token: 0x06002398 RID: 9112 RVA: 0x00092963 File Offset: 0x00090B63
@@ -386,8 +386,8 @@ namespace UnturnedMapFuser.Unturned
         // Same as in Unturned the end of file is not an error, but the rest of the value is always zero
         private void fillBuffer(int count)
         {
-            int read = this.stream.ReadAtLeast(River.buffer.AsSpan(0, count), count, false);
-            Array.Clear(River.buffer, read, count - read);
+            int read = this.stream.ReadAtLeast(this.buffer.AsSpan(0, count), count, false);
+            Array.Clear(this.buffer, read, count - read);
         }
 
         /// <summary>Opens an existing file for reading only, so source maps are never modified</summary>
@@ -414,7 +414,7 @@ namespace UnturnedMapFuser.Unturned
         }
 
         // Token: 0x040010B8 RID: 4280
-        private static byte[] buffer = new byte[Block.BUFFER_SIZE];
+        private readonly byte[] buffer = new byte[Block.BUFFER_SIZE];
 
         // Token: 0x040010B9 RID: 4281
         private int water;
