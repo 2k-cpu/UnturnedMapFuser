@@ -1,3 +1,5 @@
+﻿using Newtonsoft.Json;
+using Newtonsoft.Json.Converters;
 using System.Collections.Generic;
 using MapFuse.Models;
 using MapFuse.Models.Configs;
@@ -9,6 +11,14 @@ namespace MapFuse
         public List<CopyMapConfig> Maps { get; set; } = new();
 
         public OutputMapConfig OutputMap { get; set; }
+
+        /// <summary>Optional settings that are not set are left out</summary>
+        public string ToJson()
+        {
+            JsonSerializerSettings settings = new() { Formatting = Formatting.Indented, NullValueHandling = NullValueHandling.Ignore };
+            settings.Converters.Add(new StringEnumConverter());
+            return JsonConvert.SerializeObject(this, settings);
+        }
 
         public static Config CreateDefault()
         {

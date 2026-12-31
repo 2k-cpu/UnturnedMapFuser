@@ -2,34 +2,42 @@
 
 [![Build](https://github.com/2k-cpu/unturnedmapmergetool/actions/workflows/build.yml/badge.svg)](https://github.com/2k-cpu/unturnedmapmergetool/actions/workflows/build.yml)
 
-MapFuse merges multiple [Unturned](https://store.steampowered.com/app/304930/Unturned/) maps into one big map. You choose where each map goes, and it moves the terrain, objects, roads, spawns and everything else there.
+MapFuse merges multiple [Unturned](https://store.steampowered.com/app/304930/Unturned/) maps into one big map. You place the maps on a grid, and it moves the terrain, objects, roads, spawns and everything else there.
 
 It supports the map formats of **Unturned 3.26.3.17**, and maps saved by older versions. It was previously called Unturned Map Merge Tool.
+
+![MapFuse with three maps placed on the grid](docs/app.png)
+
+*The map images here are placeholders. The app shows the real images of your maps.*
 
 ## Quick start
 
 1. Download `MapFuse.exe` from [Releases](https://github.com/2k-cpu/unturnedmapmergetool/releases) and put it in its own folder. If there is no release yet, [build it from source](#build-from-source).
-2. Run it once. It creates an example `config.json` next to it.
-3. Edit `config.json`: set the paths of your maps and where each one goes. See [Placing maps](#placing-maps).
-4. Run `MapFuse.exe --check` to see the layout without changing anything:
+2. Double-click it. The app opens in your browser and finds your Unturned and Workshop maps by itself.
+3. Click the maps you want to merge, and drag them where you want them on the grid.
+4. Give the new map a name and click **Merge maps**.
+5. Open the new map in the Unturned editor and [finish it](#finish-the-map-in-the-editor).
 
-   ```
-   3 | B B C C
-   2 | B B C C
-   1 | . A A .
-   0 | . A A .
-     +--------
-       0 1 2 3
-   A = PEI (Medium)
-   B = Washington (Medium)
-   C = Yukon (Medium)
-   ```
+Your original maps are never changed. If you merge into the same name again, the previous version is moved to the `backups` folder. Your layout is remembered for the next time.
 
-5. Run `MapFuse.exe` to merge, then open the new map in the Unturned editor and [finish it](#finish-the-map-in-the-editor).
+The app runs only on your computer and nothing is uploaded. Windows may warn you about the file because it is not signed. If it does, click **More info** and then **Run anyway**.
 
-Your original maps are never changed. If the output map already exists, the files that get replaced are moved to the `backups` folder first.
+## Command line
 
-## Placing maps
+You can also merge without the app, for example in a script:
+
+```
+MapFuse config.json [--check] [--debug-json]
+```
+
+If the config does not exist, an example is created. The app saves its layout to `config.json` too, so you can start there.
+
+| Option | Description |
+| --- | --- |
+| `--check` | Check the config and show the layout without merging |
+| `--debug-json` | Write everything that was read and saved to JSON files in the `debug` folder |
+
+### Placing maps
 
 The output map is a grid of 1024 m tiles, and `StartCoordinate` is the tile where the **bottom left corner** of a map goes. `X` goes from left to right and `Y` from bottom to top, both starting at 0.
 
@@ -43,7 +51,7 @@ This is an Insane map with four maps placed on it. The start coordinates are in 
 
 ![Example layout of an Insane map](docs/layout.jpg)
 
-## Config
+### Config
 
 ```json
 {
@@ -88,17 +96,6 @@ Only the paths and start coordinates are required. Use double backslashes in pat
 
 If maps overlap, the terrain and foliage come from the one that is later in the config, but objects and spawns come from both.
 
-## Command line
-
-```
-MapFuse [config.json] [--check] [--debug-json] [--help]
-```
-
-| Option | Description |
-| --- | --- |
-| `--check` | Check the config and show the layout without merging |
-| `--debug-json` | Write everything that was read and saved to JSON files in the `debug` folder |
-
 ## What gets merged
 
 | | |
@@ -122,7 +119,8 @@ MapFuse [config.json] [--check] [--debug-json] [--help]
 
 * **Terrain, trees or foliage are missing or look different.** The map was probably saved by an old version of Unturned. Open and save it in the editor, then merge again.
 * **"this tool supports up to..."** The map was saved by a newer version of Unturned with a format MapFuse does not know yet. The output map was not changed.
-* **Something else.** Everything is in `log.txt`, attach it when you [open an issue](https://github.com/2k-cpu/unturnedmapmergetool/issues).
+* **MapFuse did not find your maps.** Open "Add maps from another folder" and paste the path of the Unturned folder.
+* **Something else.** The details are in `log.txt`, next to `MapFuse.exe`.
 
 ## Build from source
 

@@ -1,10 +1,11 @@
-using Newtonsoft.Json;
-using Newtonsoft.Json.Converters;
+﻿using Newtonsoft.Json;
 using Serilog;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using MapFuse.App;
 using MapFuse.Helpers;
 using MapFuse.Services;
 
@@ -14,15 +15,20 @@ namespace MapFuse
     {
         private const string Usage = @"MapFuse merges multiple Unturned maps into one.
 
-Usage: MapFuse [config.json] [options]
+Run it without arguments to open the app in your browser.
 
-  config.json    Path of the config, config.json in the current directory by default.
-                 An example is created if it does not exist
+To merge from the command line:
 
-Options:
+  MapFuse <config.json> [--check] [--debug-json]
+
+  config.json    Path of the config. An example is created if it does not exist
   --check        Check the config and show the layout without merging
   --debug-json   Write everything that was read and saved to JSON files in the debug directory
-  --help         Show this help";
+
+Options of the app:
+
+  --game <path>  Folder of Unturned, found automatically by default
+  --no-browser   Only print the address of the app";
 
         public static int Main(string[] args)
         {
@@ -32,7 +38,9 @@ Options:
                 return 0;
             }
 
+            MergeJob job = new();
             Log.Logger = new LoggerConfiguration()
+                .WriteTo.Sink(job)
                 .WriteTo.Console(outputTemplate: "[{Level:u3}] {Message:lj}{NewLine}{Exception}")
                 .WriteTo.File("log.txt")
                 .CreateLogger();
@@ -40,11 +48,11 @@ Options:
             int exitCode;
             try
             {
-                exitCode = Run(args) ? 0 : 1;
+                exitCode = (IsAppMode(args) ? RunApp(args, job) : RunCommandLine(args)) ? 0 : 1;
             }
             catch (Exception e)
             {
-                Log.Error(e, "The merge failed");
+                Log.Error(e, "MapFuse stopped because of an error");
                 exitCode = 1;
             }
 
@@ -60,7 +68,40 @@ Options:
             return exitCode;
         }
 
-        private static bool Run(string[] args)
+        private static bool IsAppMode(string[] args) => args.Length == 0 || args[0] == "--game" || args[0] == "--no-browser";
+
+        private static bool RunApp(string[] args, MergeJob job)
+        {
+            int gameIndex = Array.IndexOf(args, "--game");
+            MapLibrary library = new(gameIndex >= 0 ? args.ElementAtOrDefault(gameIndex + 1) : null);
+            Log.Information($"MapFuse {typeof(Program).Assembly.GetName().Version.ToString(3)} found {library.Maps.Count} maps");
+
+            AppServer server = new(library, job, "config.json");
+            server.StartAsync().GetAwaiter().GetResult();
+
+            Console.WriteLine();
+            Console.WriteLine("MapFuse is open in your browser. If it isn't, open this address:");
+            Console.WriteLine(server.Url);
+            Console.WriteLine();
+            Console.WriteLine("Keep this window open while you use it. Close it when you are done.");
+
+            if (!args.Contains("--no-browser"))
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo(server.Url) { UseShellExecute = true });
+                }
+                catch (Exception e)
+                {
+                    Log.Warning($"Could not open the browser: {e.Message}");
+                }
+            }
+
+            server.WaitForShutdownAsync().GetAwaiter().GetResult();
+            return true;
+        }
+
+        private static bool RunCommandLine(string[] args)
         {
             Log.Information($"MapFuse {typeof(Program).Assembly.GetName().Version.ToString(3)}");
 
@@ -78,9 +119,7 @@ Options:
 
             if (!File.Exists(configPath))
             {
-                JsonSerializerSettings settings = new() { Formatting = Formatting.Indented, NullValueHandling = NullValueHandling.Ignore };
-                settings.Converters.Add(new StringEnumConverter());
-                File.WriteAllText(configPath, JsonConvert.SerializeObject(Config.CreateDefault(), settings));
+                File.WriteAllText(configPath, Config.CreateDefault().ToJson());
                 Log.Information($"Created an example config in {Path.GetFullPath(configPath)}. Edit it and run MapFuse again");
                 return true;
             }

@@ -1,8 +1,9 @@
-using Serilog;
+﻿using Serilog;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using MapFuse.App;
 using MapFuse.Models.Configs;
 using MapFuse.Models.Enums;
 using MapFuse.Unturned;
@@ -82,6 +83,7 @@ namespace MapFuse.Services
             if (!File.Exists(CombinePath(LevelFile.FileName)))
             {
                 LevelFile.Create(config.Path, Size);
+                File.WriteAllText(CombinePath(MapLibrary.MarkerFileName), "Created with MapFuse. While this file is here, MapFuse can replace this map when you merge into the same name again.");
                 Log.Information($"Created a new {Size} map in {config.Path}");
             }
 
