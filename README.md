@@ -1,18 +1,18 @@
-# MapFuse
+# UnturnedMapFuser
 
-[![Build](https://github.com/2k-cpu/unturnedmapmergetool/actions/workflows/build.yml/badge.svg)](https://github.com/2k-cpu/unturnedmapmergetool/actions/workflows/build.yml)
+[![Build](https://github.com/2k-cpu/UnturnedMapFuser/actions/workflows/build.yml/badge.svg)](https://github.com/2k-cpu/UnturnedMapFuser/actions/workflows/build.yml)
 
-MapFuse merges multiple [Unturned](https://store.steampowered.com/app/304930/Unturned/) maps into one big map. You place the maps on a grid, and it moves the terrain, objects, roads, spawns and everything else there.
+UnturnedMapFuser merges multiple [Unturned](https://store.steampowered.com/app/304930/Unturned/) maps into one big map. You place the maps on a grid, and it moves the terrain, objects, roads, spawns and everything else there.
 
 It supports the map formats of **Unturned 3.26.3.17**, and maps saved by older versions. It was previously called Unturned Map Merge Tool.
 
-![MapFuse with three maps placed on the grid](docs/app.png)
+![UnturnedMapFuser with three maps placed on the grid](docs/app.png)
 
 *The map images here are placeholders. The app shows the real images of your maps.*
 
 ## Quick start
 
-1. Download `MapFuse.exe` from [Releases](https://github.com/2k-cpu/unturnedmapmergetool/releases) and put it in its own folder. If there is no release yet, [build it from source](#build-from-source).
+1. Download `UnturnedMapFuser.exe` from [Releases](https://github.com/2k-cpu/UnturnedMapFuser/releases) and put it in its own folder. If there is no release yet, [build it from source](#build-from-source).
 2. Double-click it. The app opens in your browser and finds your Unturned and Workshop maps by itself.
 3. Click the maps you want to merge, and drag them where you want them on the grid.
 4. Give the new map a name and click **Merge maps**.
@@ -27,7 +27,7 @@ The app runs only on your computer and nothing is uploaded. Windows may warn you
 You can also merge without the app, for example in a script:
 
 ```
-MapFuse config.json [--check] [--debug-json]
+UnturnedMapFuser config.json [--check] [--debug-json]
 ```
 
 If the config does not exist, an example is created. The app saves its layout to `config.json` too, so you can start there.
@@ -111,16 +111,16 @@ If maps overlap, the terrain and foliage come from the one that is later in the 
 ## Finish the map in the editor
 
 * **Lighting and road textures** come from the first map that has them, because a map can have only one set. Roads that use a road asset keep their look.
-* **Water:** if more than one map has sea level water, keep only one of the volumes. MapFuse warns you about it.
+* **Water:** if more than one map has sea level water, keep only one of the volumes. UnturnedMapFuser warns you about it.
 * **Edges:** smooth the terrain where maps meet, and bake navigation again if zombies should walk across.
 * **Chart and satellite images** of the map have to be created again.
 
 ## Troubleshooting
 
 * **Terrain, trees or foliage are missing or look different.** The map was probably saved by an old version of Unturned. Open and save it in the editor, then merge again.
-* **"this tool supports up to..."** The map was saved by a newer version of Unturned with a format MapFuse does not know yet. The output map was not changed.
-* **MapFuse did not find your maps.** Open "Add maps from another folder" and paste the path of the Unturned folder.
-* **Something else.** The details are in `log.txt`, next to `MapFuse.exe`.
+* **"this tool supports up to..."** The map was saved by a newer version of Unturned with a format UnturnedMapFuser does not know yet. The output map was not changed.
+* **UnturnedMapFuser did not find your maps.** Open "Add maps from another folder" and paste the path of the Unturned folder.
+* **Something else.** The details are in `log.txt`, next to `UnturnedMapFuser.exe`.
 
 ## Build from source
 
@@ -128,7 +128,7 @@ You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
 
 ```
 dotnet test
-dotnet publish MapFuse -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+dotnet publish UnturnedMapFuser -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 ```
 
 ## Maps made with this tool
