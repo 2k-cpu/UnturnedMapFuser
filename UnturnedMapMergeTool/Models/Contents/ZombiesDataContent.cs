@@ -3,12 +3,16 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using UnturnedMapMergeTool.Models.Contents.Zombies;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class ZombiesDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 10;
+
         public ZombiesDataContent(byte saveDataVersion, byte tablesCount)
         {
             SaveDataVersion = saveDataVersion;
@@ -23,6 +27,7 @@ namespace UnturnedMapMergeTool.Models.Contents
         }
 
         public byte SaveDataVersion { get; set; }
+        public int NextTableUniqueId { get; set; }
         public byte TablesCount { get; set; }
 
         public List<ZombieTableData> Tables { get; set; }
@@ -31,11 +36,13 @@ namespace UnturnedMapMergeTool.Models.Contents
         {
             Block block = new();
             block.writeByte(SaveDataVersion);
+            block.writeInt32(NextTableUniqueId);
             block.writeByte(TablesCount);
 
             for (byte i = 0; i < TablesCount; i++)
             {
                 ZombieTableData zombieTable = Tables[i];
+                block.writeInt32(zombieTable.TableUniqueId);
                 block.writeColor(zombieTable.Color);
                 block.writeString(zombieTable.Name);
                 block.writeBoolean(zombieTable.IsMega);
@@ -64,8 +71,9 @@ namespace UnturnedMapMergeTool.Models.Contents
                 }
             }
 
-            byte[] bytes = block.getBytes(out _);
-            File.WriteAllBytes(fileNamePath, bytes);
+            // The buffer is always 64 KB, only the beginning of it has the data
+            byte[] bytes = block.getBytes(out int size);
+            File.WriteAllBytes(fileNamePath, bytes[..size]);
         }
 
         public static ZombiesDataContent FromFile(string fileNamePath)
@@ -77,6 +85,7 @@ namespace UnturnedMapMergeTool.Models.Contents
             ZombiesDataContent content = new();
 
             content.SaveDataVersion = block.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
             if (content.SaveDataVersion > 3 && content.SaveDataVersion < 5)
             {
                 block.readSteamID();
@@ -84,7 +93,7 @@ namespace UnturnedMapMergeTool.Models.Contents
 
             if (content.SaveDataVersion >= 10)
             {
-                block.readInt32();
+                content.NextTableUniqueId = block.readInt32();
             }
 
             content.Tables = new();
@@ -99,7 +108,7 @@ namespace UnturnedMapMergeTool.Models.Contents
 
                 if (content.SaveDataVersion >= 10)
                 {
-                    block.readInt32();
+                    zombieTable.TableUniqueId = block.readInt32();
                 }
                 
                 zombieTable.Color = block.readColor();

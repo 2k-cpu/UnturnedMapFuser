@@ -46,8 +46,11 @@ internal class Program
             Log.Error(e, "");
         }
         
-        Log.Information("Press any key to exit the program...");
-        Console.ReadKey();
+        if (!Console.IsInputRedirected)
+        {
+            Log.Information("Press any key to exit the program...");
+            Console.ReadKey();
+        }
     }
 
     private static void Start(Config config)
@@ -67,6 +70,7 @@ internal class Program
         NodesDataMergeTool nodesDataMergeTool = new();
         BoundsDataMergeTool boundsDataMergeTool = new();
         FlagsDataMergeTool flagsDataMergeTool = new();
+        HierarchyDataMergeTool hierarchyDataMergeTool = new();
         //NavigationsDataMergeTool navigationsDataMergeTool = new();
 
         ZombiesDataMergeTool zombiesDataMergeTool = new();
@@ -92,6 +96,7 @@ internal class Program
             nodesDataMergeTool.ReadData(copyMap);
             boundsDataMergeTool.ReadData(copyMap);
             flagsDataMergeTool.ReadData(copyMap);
+            hierarchyDataMergeTool.ReadData(copyMap);
             //navigationsDataMergeTool.ReadData(copyMap);
 
             zombiesDataMergeTool.ReadData(copyMap);
@@ -113,16 +118,19 @@ internal class Program
         roadsDataMergeTool.CombineAndSaveData(outputMap);
         pathsDataMergeTool.CombineAndSaveData(outputMap);
         nodesDataMergeTool.CombineAndSaveData(outputMap);
-        boundsDataMergeTool.CombineAndSaveData(outputMap);
+        // Flags before bounds, because bounds have to match the copied flags
         flagsDataMergeTool.CombineAndSaveData(outputMap);
+        boundsDataMergeTool.CombineAndSaveData(outputMap);
+        hierarchyDataMergeTool.CombineAndSaveData(outputMap);
         //navigationsDataMergeTool.CombineAndSaveData(outputMap);
 
+        // Items before zombies and jars, because they refer to the combined item tables
+        itemsDataMergeTool.CombineAndSaveData(outputMap);
         zombiesDataMergeTool.CombineAndSaveData(outputMap);
         animalsDataMergeTool.CombineAndSaveData(outputMap);
         playersDataMergeTool.CombineAndSaveData(outputMap);
         faunaDataMergeTool.CombineAndSaveData(outputMap);
         vehiclesDataMergeTool.CombineAndSaveData(outputMap);
-        itemsDataMergeTool.CombineAndSaveData(outputMap);
         jarsDataMergeTool.CombineAndSaveData(outputMap);
 
         Log.Information($"Finished migrating {config.Maps.Count} maps!");

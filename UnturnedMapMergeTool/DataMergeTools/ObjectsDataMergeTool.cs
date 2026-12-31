@@ -20,7 +20,7 @@ namespace UnturnedMapMergeTool.DataMergeTools
 
         public override void CombineAndSaveData(OutputMap outputMap)
         {
-            uint availableInstanceId = 0;
+            uint availableInstanceId = 1;
             byte saveDataVersion = 12;
             CSteamID steamID = null;
             ObjectDataContent content = new(saveDataVersion, steamID, availableInstanceId);
@@ -50,7 +50,10 @@ namespace UnturnedMapMergeTool.DataMergeTools
                         Guid = objectData.Guid,
                         PlacementOrigin = objectData.PlacementOrigin,
                         Rotation = objectData.Rotation,
-                        InstanceId = 0
+                        InstanceId = 0,
+                        CustomMaterialOverride = objectData.CustomMaterialOverride,
+                        MaterialIndexOverride = objectData.MaterialIndexOverride,
+                        IsOwnedCullingVolumeAllowed = objectData.IsOwnedCullingVolumeAllowed
                     };                    
 
                     dataItem.CopyMap.ApplyPositionShift(shiftedObjectData.Position);
@@ -70,6 +73,8 @@ namespace UnturnedMapMergeTool.DataMergeTools
                 }
             }
 
+            content.AvailableInstanceId = availableInstanceId;
+
             string objectsSavePath = outputMap.CombinePath("Level/Objects.dat");
 
             content.SaveToFile(objectsSavePath);
@@ -80,6 +85,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Level/Objects.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             ObjectDataContent content = ObjectDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

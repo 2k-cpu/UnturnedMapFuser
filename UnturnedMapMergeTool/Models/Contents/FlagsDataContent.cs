@@ -1,11 +1,15 @@
 ﻿using System.Collections.Generic;
 using UnturnedMapMergeTool.Models.Contents.Flags;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class FlagsDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 4;
+
         public FlagsDataContent()
         {
 
@@ -42,12 +46,13 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static FlagsDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             FlagsDataContent content = new();
             content.Flags = new();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
             content.Count = river.readByte();
 
             for (byte i = 0; i < content.Count; i++)

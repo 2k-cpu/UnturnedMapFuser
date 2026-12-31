@@ -383,6 +383,18 @@ namespace UnturnedMapMergeTool.Unturned
         }
 
         // Token: 0x060023AF RID: 9135 RVA: 0x00092E78 File Offset: 0x00091078
+        /// <summary>Opens an existing file for reading only, so source maps are never modified</summary>
+        public static River OpenRead(string path)
+        {
+            return new River(path, new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+        }
+
+        private River(string path, Stream stream)
+        {
+            this.path = path;
+            this.stream = stream;
+        }
+
         public River(string newPath)
         {
             this.path = newPath;

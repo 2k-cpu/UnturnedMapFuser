@@ -1,7 +1,8 @@
 # Unturned Map Merge Tool
 Program for merging multiple unturned maps into one. 
 
-The tool was broken with the recent game updates and is no longer maintained.
+Supports the map formats of Unturned 3.26.3.17. Maps saved by older versions can be merged as well.  
+If a map was saved by a newer version with a format the tool does not know, it stops with an error instead of writing a corrupted map.
 
 ## Information
 The tool is hard to use and it's not always kept up-to-date with the current version of Unturned.  
@@ -50,6 +51,19 @@ All of the `.dat` files I'm reading into objects, shifting the positions inside 
 **Level**
 * Buildables.dat
 * Objects.dat
+
+**Level.hierarchy**  
+* Landscape tile materials
+* Volumes (water, safezone, deadzone, arena, etc.)
+* Location, airdrop and spawnpoint nodes
+
+The `Level.hierarchy` of the output map is replaced, the previous one is saved as `Level.hierarchy.bak`.
+
+## Not merged, finish these in the editor
+* Foliage (`Foliage.blob`), bake it again
+* Navigation meshes (`Navigation_*.dat`), bake them again
+* Road textures (`Roads.unity3d`). Roads that use a road asset are fine
+* Lighting (`Lighting.dat`)
 
 ### Example board for the insane size map  
 This is an example board used to get right coordinates for the map you want to be generated from another.

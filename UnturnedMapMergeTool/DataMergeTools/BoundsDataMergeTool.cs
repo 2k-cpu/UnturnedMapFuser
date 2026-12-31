@@ -19,15 +19,18 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public override void CombineAndSaveData(OutputMap outputMap)
         {
             byte saveDataVersion = 1;
-            byte count = (byte)Data.Sum(x => x.Content.Bounds.Count);
-
-            BoundsDataContent content = new(saveDataVersion, count);
+            BoundsDataContent content = new(saveDataVersion, 0);
 
             foreach (CopyMapData<BoundsDataContent> dataItem in Data)
             {
-                foreach (BoundData bound in dataItem.Content.Bounds)
+                CopyMap copyMap = dataItem.CopyMap;
+                bool matchesFlags = copyMap.IncludedFlags != null && copyMap.Flags.Count == dataItem.Content.Bounds.Count;
+
+                for (int i = 0; i < dataItem.Content.Bounds.Count; i++)
                 {
-                    if (dataItem.CopyMap.IsOriginalPositionBypassed(bound.Center))
+                    BoundData bound = dataItem.Content.Bounds[i];
+
+                    if (matchesFlags ? !copyMap.IncludedFlags.Contains(i) : copyMap.IsOriginalPositionBypassed(bound.Center))
                     {
                         continue;
                     }
@@ -36,6 +39,8 @@ namespace UnturnedMapMergeTool.DataMergeTools
                     content.Bounds.Add(bound);
                 }
             }
+
+            content.Count = checked((byte)content.Bounds.Count);
 
             string savePath = outputMap.CombinePath("Environment/Bounds.dat");
 
@@ -50,6 +55,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Environment/Bounds.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             BoundsDataContent content = BoundsDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

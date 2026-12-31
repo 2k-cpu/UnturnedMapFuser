@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using UnturnedMapMergeTool.Models.Contents.Nodes;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 using UnturnedMapMergeTool.Unturned.Unity;
 
@@ -8,6 +9,9 @@ namespace UnturnedMapMergeTool.Models.Contents
 {
     public class NodesDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 9;
+
         public NodesDataContent()
         {
 
@@ -90,12 +94,13 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static NodesDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             NodesDataContent content = new();
             content.Nodes = new List<NodeData>();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
             content.Count = river.readByte();
 
             for (byte i = 0; i < content.Count; i++)

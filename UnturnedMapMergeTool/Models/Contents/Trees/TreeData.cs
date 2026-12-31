@@ -8,6 +8,8 @@ namespace UnturnedMapMergeTool.Models.Contents.Trees
         public ushort AssetId { get; set; }
         public Guid Guid { get; set; }
         public Vector3 Position { get; set; }
+        public EulerAngles Rotation { get; set; }
+        public Vector3 Scale { get; set; }
         public bool IsGenerated { get; set; }
     }
 }

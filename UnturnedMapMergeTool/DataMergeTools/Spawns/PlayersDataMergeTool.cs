@@ -44,6 +44,13 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
                 }
             }
 
+            if (content.Spawns.Count > byte.MaxValue)
+            {
+                Log.Warning($"Unturned supports up to {byte.MaxValue} player spawns, dropping {content.Spawns.Count - byte.MaxValue}");
+                content.Spawns = content.Spawns.Take(byte.MaxValue).ToList();
+            }
+            content.Count = (byte)content.Spawns.Count;
+
             string savePath = outputMap.CombinePath("Spawns/Players.dat");
 
             content.SaveToFile(savePath);
@@ -57,6 +64,11 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Spawns/Players.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             PlayersDataContent content = PlayersDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

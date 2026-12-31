@@ -89,6 +89,9 @@ namespace UnturnedMapMergeTool.Services
         public List<FlagData> Flags { get; set; }
         public int FlagsStartIndex { get; set; }
 
+        // Indexes of flags that were copied to the output map. Bounds have to match the flags one to one
+        public HashSet<int> IncludedFlags { get; set; }
+
         public bool ShouldIncludePosition(Vector3 position) 
         {
             return config.WithBorders || !TilesHelper.IsBorder(position, config.Size);

@@ -1,12 +1,16 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using UnturnedMapMergeTool.Models.Contents.Jars;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class JarsDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 4;
+
         public JarsDataContent()
         {
 
@@ -63,11 +67,12 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static JarsDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             JarsDataContent content = new();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
 
             content.ItemRegions = new List<ItemRegionData>();
 

@@ -60,7 +60,7 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static NavigationsDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             NavigationsDataContent content = new();
 

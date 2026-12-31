@@ -20,10 +20,14 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
 
         public override void CombineAndSaveData(OutputMap outputMap)
         {
-            byte saveDataVersion = 9;
-            byte count = (byte)Data.Sum(x => x.Content.Tables.Count);
+            byte saveDataVersion = 10;
+            byte count = checked((byte)Data.Sum(x => x.Content.Tables.Count));
 
             ZombiesDataContent content = new(saveDataVersion, count);
+
+            // Quests refer to zombie tables by their unique id, so keep the original one unless it is already taken
+            HashSet<int> usedIds = new();
+            int nextUniqueId = Data.SelectMany(x => x.Content.Tables).Select(x => x.TableUniqueId).DefaultIfEmpty(0).Max() + 1;
 
             byte zombieType = 0;
             foreach (CopyMapData<ZombiesDataContent> dataItem in Data)
@@ -32,10 +36,24 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
 
                 foreach (ZombieTableData zombieTable in dataItem.Content.Tables)
                 {
+                    if (zombieTable.TableUniqueId <= 0 || !usedIds.Add(zombieTable.TableUniqueId))
+                    {
+                        if (zombieTable.TableUniqueId > 0)
+                        {
+                            Log.Warning($"[{dataItem.CopyMap.Config.Name}]: Zombie table {zombieTable.Name} unique id changed from {zombieTable.TableUniqueId} to {nextUniqueId}");
+                        }
+                        zombieTable.TableUniqueId = nextUniqueId++;
+                        usedIds.Add(zombieTable.TableUniqueId);
+                    }
+
+                    // Loot index is a position in the item tables, which are combined as well
+                    zombieTable.LootIndex = dataItem.CopyMap.GetShiftedItemType(zombieTable.LootIndex);
                     content.Tables.Add(zombieTable);
                     zombieType++;
                 }
             }
+
+            content.NextTableUniqueId = nextUniqueId;
 
             string savePath = outputMap.CombinePath("Spawns/Zombies.dat");
 
@@ -50,6 +68,11 @@ namespace UnturnedMapMergeTool.DataMergeTools.Spawns
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Spawns/Zombies.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             ZombiesDataContent content = ZombiesDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

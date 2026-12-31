@@ -1,5 +1,6 @@
 ﻿using Newtonsoft.Json;
 using Serilog;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,16 +18,20 @@ namespace UnturnedMapMergeTool.DataMergeTools
 
         public override void CombineAndSaveData(OutputMap outputMap)
         {
-            byte saveDataVersion = 8;
-            int count = Data.Sum(x => x.Content.Nodes.Count);
-            byte countByte = (byte)count;
-
-            NodesDataContent content = new(saveDataVersion, countByte);
+            NodesDataContent content = new(NodesDataContent.NewestSaveDataVersion, 0);
 
             foreach (CopyMapData<NodesDataContent> dataItem in Data)
             {
                 foreach (NodeData node in dataItem.Content.Nodes)
                 {
+                    // Since version 8 volumes and since version 9 all nodes are in the Level.hierarchy file.
+                    // The leftovers in this file are ignored by Unturned
+                    bool isVolume = node.Type != 0 && node.Type != 5;
+                    if (dataItem.Content.SaveDataVersion >= (isVolume ? 8 : 9))
+                    {
+                        continue;
+                    }
+
                     if (dataItem.CopyMap.Config.IgnoreAirdropNodes && node.Type == 5)
                     {
                         continue;
@@ -50,10 +55,13 @@ namespace UnturnedMapMergeTool.DataMergeTools
                     }
 
                     content.Nodes.Add(node);
+
+                    // Unturned converts the nodes on load only when the version is older than the one that moved them
+                    content.SaveDataVersion = Math.Min(content.SaveDataVersion, (byte)(isVolume ? 7 : 8));
                 }
             }
 
-            content.Count = (byte)content.Nodes.Count;
+            content.Count = checked((byte)content.Nodes.Count);
             content.Nodes = content.Nodes.ToList();
 
             // DEBUG
@@ -69,6 +77,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Environment/Nodes.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             NodesDataContent content = NodesDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

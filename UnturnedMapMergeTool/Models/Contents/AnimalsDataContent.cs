@@ -1,12 +1,16 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using UnturnedMapMergeTool.Models.Contents.Animals;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class AnimalsDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 1;
+
         public byte SaveDataVersion { get; set; }
         public List<ZombieRegionData> ZombieRegions { get; set; }
 
@@ -63,11 +67,12 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static AnimalsDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             AnimalsDataContent content = new();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
 
             content.ZombieRegions = new List<ZombieRegionData>();
 

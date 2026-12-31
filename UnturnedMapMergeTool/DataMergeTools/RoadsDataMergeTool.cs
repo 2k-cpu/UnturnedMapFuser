@@ -42,6 +42,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public override void ReadData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Environment/Roads.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             RoadsDataContent content = RoadsDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

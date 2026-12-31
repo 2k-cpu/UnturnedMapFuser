@@ -32,19 +32,20 @@ namespace UnturnedMapMergeTool.DataMergeTools
 
             foreach (CopyMapData<FlagsDataContent> flagItem in Flags)
             {
-                // If this throws an exception it means something is not cool
-                CopyMapData<FlagsDataDataContent> flagDataItem = FlagsData.First(x => x.CopyMap == flagItem.CopyMap);
+                List<FlagDataData> flagsData = FlagsData.FirstOrDefault(x => x.CopyMap == flagItem.CopyMap)?.Content.FlagsData ?? new();
 
-                if (flagDataItem.Content.FlagsData.Count != flagItem.Content.Flags.Count)
+                // Same as Unturned, use default data for the flags that are missing it
+                while (flagsData.Count < flagItem.Content.Flags.Count)
                 {
-                    flagDataItem.Content.FlagsData.RemoveAt(FlagsData.Count - 1);
-                    //throw new Exception("Flags data count and flags count should be the same");
+                    flagsData.Add(new FlagDataData() { DifficultyGuid = string.Empty, MaxZombies = 64, SpawnZombies = true, MaxBossZombies = -1 });
                 }
+
+                flagItem.CopyMap.IncludedFlags = new();
 
                 for (int i = 0; i < flagItem.Content.Count; i++)
                 {
                     FlagData flag = flagItem.Content.Flags[i];
-                    FlagDataData flagData = flagDataItem.Content.FlagsData[i];
+                    FlagDataData flagData = flagsData[i];
 
                     if (flagItem.CopyMap.IsOriginalPositionBypassed(flag.Point))
                     {
@@ -58,12 +59,13 @@ namespace UnturnedMapMergeTool.DataMergeTools
                         continue;
                     }
 
+                    flagItem.CopyMap.IncludedFlags.Add(i);
                     flagsContent.Flags.Add(flag);
                     flagsDataContent.FlagsData.Add(flagData);
                 }
             }
 
-            flagsContent.Count = (byte)flagsContent.Flags.Count;
+            flagsContent.Count = checked((byte)flagsContent.Flags.Count);
             flagsDataContent.Count = (byte)flagsDataContent.FlagsData.Count;
 
             string flagsSavePath = outputMap.CombinePath("Environment/Flags.dat");
@@ -86,6 +88,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         private void ReadFlags(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Environment/Flags.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             FlagsDataContent content = FlagsDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug
@@ -114,6 +121,11 @@ namespace UnturnedMapMergeTool.DataMergeTools
         public void ReadFlagsData(CopyMap copyMap)
         {
             string fileNamePath = Path.Combine(copyMap.Config.Path, "Environment/Flags_Data.dat");
+            if (!SourceFileExists(copyMap, fileNamePath))
+            {
+                return;
+            }
+
             FlagsDataDataContent content = FlagsDataDataContent.FromFile(fileNamePath);
 
             // Write to JSON file for debug

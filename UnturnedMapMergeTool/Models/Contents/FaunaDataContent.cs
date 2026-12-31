@@ -4,12 +4,16 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using UnturnedMapMergeTool.Models.Contents.Faunas;
+using UnturnedMapMergeTool.Helpers;
 using UnturnedMapMergeTool.Unturned;
 
 namespace UnturnedMapMergeTool.Models.Contents
 {
     public class FaunaDataContent
     {
+        /// <summary>Newest version written by Unturned that this tool can read</summary>
+        public const byte NewestSaveDataVersion = 3;
+
         public FaunaDataContent(byte saveDataVersion, byte tablesCount, ushort spawnpointsCount)
         {
             SaveDataVersion = saveDataVersion;
@@ -73,13 +77,14 @@ namespace UnturnedMapMergeTool.Models.Contents
 
         public static FaunaDataContent FromFile(string fileNamePath)
         {
-            River river = new(fileNamePath);
+            River river = River.OpenRead(fileNamePath);
 
             FaunaDataContent content = new();
             content.Tables = new();
             content.SpawnPoints = new();
 
             content.SaveDataVersion = river.readByte();
+            SaveDataVersions.EnsureSupported(fileNamePath, content.SaveDataVersion, NewestSaveDataVersion);
             
             content.TablesCount = river.readByte();
 
