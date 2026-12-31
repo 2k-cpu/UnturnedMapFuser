@@ -60,7 +60,11 @@ namespace UnturnedMapFuser.DataMergeTools
                         Scale = treeData.Scale
                     };
 
-                    dataItem.CopyMap.ApplyPositionShift(shiftedTreeData.Position);
+                    dataItem.CopyMap.TransformPosition(shiftedTreeData.Position);
+                    if (shiftedTreeData.Rotation != null)
+                    {
+                        dataItem.CopyMap.Rotation.RotateAngles(shiftedTreeData.Rotation);
+                    }
 
                     if (!Regions.tryGetCoordinate(shiftedTreeData.Position, out byte regionX, out byte regionY))
                     {

@@ -26,6 +26,49 @@ namespace UnturnedMapFuser.Models.Contents
         /// <summary>Vertices are integers in world space, in millimeters</summary>
         private const int VertexPrecision = 1000;
 
+        /// <summary>Width of a navmesh tile, 128 cells of 0.1 m. Unturned uses the same one for every navmesh</summary>
+        private const float TileSize = 12.8f;
+
+        public void Rotate(MapRotation rotation)
+        {
+            if (rotation.IsNone)
+            {
+                return;
+            }
+
+            // Tiles start in the bottom left corner of the bounds and the last ones can reach over the other side.
+            // Turn the whole grid of tiles instead of the bounds, so the tiles start in the corner again
+            float startX = ForcedBoundsCenter.x - ForcedBoundsSize.x / 2;
+            float startZ = ForcedBoundsCenter.z - ForcedBoundsSize.z / 2;
+            (float x1, float z1) = rotation.RotatePoint(startX, startZ);
+            (float x2, float z2) = rotation.RotatePoint(startX + TileXCount * TileSize, startZ + TileZCount * TileSize);
+            ForcedBoundsCenter = new Vector3((x1 + x2) / 2, ForcedBoundsCenter.y, (z1 + z2) / 2);
+            ForcedBoundsSize = new Vector3(Math.Abs(x2 - x1), ForcedBoundsSize.y, Math.Abs(z2 - z1));
+
+            (int tileXCount, int tileZCount) = rotation.RotateSize((int)TileXCount, (int)TileZCount);
+            NavmeshTileData[] tiles = new NavmeshTileData[NavmeshTiles.Length];
+            for (int z = 0; z < TileZCount; z++)
+            {
+                for (int x = 0; x < TileXCount; x++)
+                {
+                    // Tiles on the negative side are moved back, so the first one is 0, 0 again
+                    (int targetX, int targetZ) = rotation.RotateTile(x, z);
+                    targetX += targetX < 0 ? tileXCount : 0;
+                    targetZ += targetZ < 0 ? tileZCount : 0;
+                    tiles[targetX + targetZ * tileXCount] = NavmeshTiles[x + z * TileXCount];
+                }
+            }
+
+            NavmeshTiles = tiles;
+            TileXCount = (byte)tileXCount;
+            TileZCount = (byte)tileZCount;
+
+            foreach (NavmeshTileVertData vert in NavmeshTiles.SelectMany(x => x.Verts))
+            {
+                (vert.X, vert.Z) = rotation.RotatePoint(vert.X, vert.Z);
+            }
+        }
+
         public void ApplyPositionShift(int shiftX, int shiftZ)
         {
             ForcedBoundsCenter.x += shiftX;

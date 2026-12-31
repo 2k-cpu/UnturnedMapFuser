@@ -33,7 +33,8 @@ namespace UnturnedMapFuser.DataMergeTools.Spawns
                         continue;
                     }
 
-                    dataItem.CopyMap.ApplyPositionShift(playerSpawn.Point);
+                    dataItem.CopyMap.TransformPosition(playerSpawn.Point);
+                    playerSpawn.Angle = dataItem.CopyMap.Rotation.RotateHalfAngle(playerSpawn.Angle);
 
                     if (dataItem.CopyMap.IsOutputMapBorder(playerSpawn.Point))
                     {

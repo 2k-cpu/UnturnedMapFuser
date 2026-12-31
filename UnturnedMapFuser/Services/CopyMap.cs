@@ -21,9 +21,12 @@ namespace UnturnedMapFuser.Services
             Identifier = Guid.NewGuid();
             this.config = config;
             this.outputMap = outputMap;
+            Rotation = new MapRotation(config.Rotation);
         }
 
         public CopyMapConfig Config => config;
+
+        public MapRotation Rotation { get; }
 
         public int ShiftX => config.ShiftX.Value;
         public int ShiftY => config.ShiftY.Value;
@@ -60,8 +63,10 @@ namespace UnturnedMapFuser.Services
             return false;
         }
 
-        public void ApplyPositionShift(Vector3 position)
+        /// <summary>Moves a position from the original map to the output map</summary>
+        public void TransformPosition(Vector3 position)
         {
+            Rotation.RotatePoint(position);
             position.x += ShiftX;
             position.z += ShiftY;
         }

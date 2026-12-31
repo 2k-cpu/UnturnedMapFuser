@@ -1,9 +1,7 @@
 Merges multiple Unturned maps into one big map. Supports the map formats of Unturned 3.26.3.17 and maps saved by older versions.
 
-**Fixed in 1.0.1**
-- The terrain of merged maps was missing, because Unturned replaced it with a flat one. To repair a map, merge it again into the same name.
-- Water and weather settings are now copied to the merged map.
-- Maps with terrain in the old format are refused with an explanation, instead of being merged without terrain.
+**New in 1.1.0**
+- You can turn a map before merging it, in steps of 90 degrees. Select it on the grid and click **Turn left** or **Turn right**, or press R. Everything on the map turns with it: terrain, objects, roads, navigation, foliage, spawns and volumes.
 
 **How to use it**
 1. Download `UnturnedMapFuser.exe` below and put it in its own folder.
@@ -16,4 +14,4 @@ Merges multiple Unturned maps into one big map. Supports the map formats of Untu
 - Merges terrain, objects, trees, roads, spawns, volumes, foliage and baked navigation.
 - Never changes your original maps, and backs up a merged map before replacing it.
 
-**Please note:** the terrain fix is based on how the game loads maps and has not been confirmed in the game yet. Check the result in the editor before you build on it.
+**Please note:** turning maps was checked against the code the game loads terrain with, but not in the game itself yet. Check a turned map in the editor before you build on it.

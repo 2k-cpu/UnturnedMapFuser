@@ -23,7 +23,7 @@ namespace UnturnedMapFuser.Tests
         /// <summary>Different in every map, but starts with the same byte</summary>
         public Guid FoliageGuid { get; }
 
-        public TestMap(string root, string name, byte treesVersion = 8, byte nodesVersion = 9, byte size = 2)
+        public TestMap(string root, string name, byte treesVersion = 8, byte nodesVersion = 9, byte size = 2, bool withTerrain = false)
         {
             Name = name;
             Path = System.IO.Path.Combine(root, name);
@@ -87,7 +87,7 @@ namespace UnturnedMapFuser.Tests
             {
                 w.Write((byte)4);
                 w.Write((byte)2);
-                foreach (var point in new[] { Outside, Inside }) { WritePoint(w, point); w.Write(0.1f); w.Write(0.1f); }
+                foreach (var point in new[] { Outside, Inside }) { WritePoint(w, point); w.Write(0.1f); w.Write(0.2f); }
             });
             Write("Environment/Bounds.dat", w =>
             {
@@ -156,8 +156,56 @@ namespace UnturnedMapFuser.Tests
                 }
             }
 
+            if (withTerrain) { WriteTerrain(); }
+
             Directory.CreateDirectory(Path);
             File.WriteAllText(System.IO.Path.Combine(Path, "Level.hierarchy"), CreateHierarchy());
+        }
+
+        /// <summary>Terrain where every point is different. Positions are in the world, in meters</summary>
+        public static ushort GetHeight(int x, int z) => (ushort)(x / 4 * 7919 + z / 4 * 104729);
+        public static byte GetMaterial(float x, float z, int layer) => (byte)((int)x * 31 + (int)z * 7 + layer * 13);
+        public static bool IsSolid(float x, float z) => ((int)x * 5 + (int)z * 11) / 2 % 3 != 0;
+
+        // Loops are the same as in LandscapeTile of Unturned: first index is z, second is x
+        private void WriteTerrain()
+        {
+            for (int tileX = -1; tileX < 1; tileX++)
+            {
+                for (int tileY = -1; tileY < 1; tileY++)
+                {
+                    int startX = tileX * 1024, startZ = tileY * 1024;
+                    Write($"Landscape/Heightmaps/Tile_{tileX}_{tileY}_Source.heightmap", w =>
+                    {
+                        for (int i = 0; i < 257; i++)
+                        {
+                            for (int j = 0; j < 257; j++)
+                            {
+                                ushort height = GetHeight(startX + j * 4, startZ + i * 4);
+                                w.Write((byte)(height >> 8));
+                                w.Write((byte)height);
+                            }
+                        }
+                    });
+                    Write($"Landscape/Splatmaps/Tile_{tileX}_{tileY}_Source.splatmap", w =>
+                    {
+                        for (int i = 0; i < 256 * 256 * 8; i++) { w.Write(GetMaterial(startX + i / 8 % 256 * 4 + 2, startZ + i / 8 / 256 * 4 + 2, i % 8)); }
+                    });
+                    Write($"Landscape/Holes/Tile_{tileX}_{tileY}.bin", w =>
+                    {
+                        w.Write((byte)1);
+                        for (int i = 0; i < 256; i++)
+                        {
+                            for (int j = 0; j < 256; j += 8)
+                            {
+                                int bits = 0;
+                                for (int k = 0; k < 8; k++) { bits |= IsSolid(startX + (j + k) * 4 + 2, startZ + i * 4 + 2) ? 1 << k : 0; }
+                                w.Write((byte)bits);
+                            }
+                        }
+                    });
+                }
+            }
         }
 
         private string CreateHierarchy()
@@ -167,7 +215,7 @@ namespace UnturnedMapFuser.Tests
                 $"{{ \"Coord\" {{ \"X\" \"{x}\" \"Y\" \"{y}\" }} \"Materials\" [ {{ \"GUID\" \"{Name} {x} {y}\" }} ] }}\n")));
 
             string Item(string type, (float X, float Y, float Z) p, string extra = "") =>
-                $"{{ \"Type\" \"{type}{assembly}\" \"Instance_ID\" \"7\" \"Item\" {{ \"Position\" {{ \"X\" \"{p.X}\" \"Y\" \"{p.Y}\" \"Z\" \"{p.Z}\" }} {extra} }} }}\n";
+                $"{{ \"Type\" \"{type}{assembly}\" \"Instance_ID\" \"7\" \"Item\" {{ \"Position\" {{ \"X\" \"{p.X}\" \"Y\" \"{p.Y}\" \"Z\" \"{p.Z}\" }} \"Rotation\" {{ \"X\" \"0\" \"Y\" \"0\" \"Z\" \"0\" \"W\" \"1\" }} {extra} }} }}\n";
 
             return "\"Available_Instance_ID\" \"9\"\n\"Items\"\n[\n"
                 + $"{{ \"Type\" \"SDG.Framework.Landscapes.Landscape{assembly}\" \"Instance_ID\" \"1\" \"Item\" {{ \"Tiles\" [ {tiles} ] }} }}\n"

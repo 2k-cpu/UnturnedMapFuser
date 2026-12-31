@@ -76,7 +76,7 @@ namespace UnturnedMapFuser.DataMergeTools
                             continue;
                         }
 
-                        copyMap.ApplyPositionShift(position);
+                        copyMap.TransformPosition(position);
 
                         if (copyMap.IsOutputMapBorder(position))
                         {
@@ -86,6 +86,7 @@ namespace UnturnedMapFuser.DataMergeTools
 
                         positionTable["X"] = position.x.ToString(CultureInfo.InvariantCulture);
                         positionTable["Z"] = position.z.ToString(CultureInfo.InvariantCulture);
+                        RotateItem(copyMap, item);
                     }
 
                     if (string.Equals(item?.GetString("Is_Sea_Level"), "true", System.StringComparison.OrdinalIgnoreCase))
@@ -203,6 +204,23 @@ namespace UnturnedMapFuser.DataMergeTools
         private static string GetTypeName(KeyValueTable hierarchyItem)
         {
             return hierarchyItem.GetString("Type")?.Split(',')[0].Trim();
+        }
+
+        private static void RotateItem(CopyMap copyMap, KeyValueTable item)
+        {
+            KeyValueTable table = item.GetTable("Rotation");
+            if (copyMap.Rotation.IsNone || table == null)
+            {
+                return;
+            }
+
+            (float x, float y, float z, float w) = copyMap.Rotation.RotateQuaternion(
+                ReadSingle(table, "X"), ReadSingle(table, "Y"), ReadSingle(table, "Z"), ReadSingle(table, "W"));
+
+            table["X"] = x.ToString(CultureInfo.InvariantCulture);
+            table["Y"] = y.ToString(CultureInfo.InvariantCulture);
+            table["Z"] = z.ToString(CultureInfo.InvariantCulture);
+            table["W"] = w.ToString(CultureInfo.InvariantCulture);
         }
 
         private static float ReadSingle(KeyValueTable table, string key)

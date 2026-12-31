@@ -39,7 +39,8 @@ namespace UnturnedMapFuser.DataMergeTools
                         Rotation = buildableData.Rotation
                     };
 
-                    dataItem.CopyMap.ApplyPositionShift(shiftedBuildableData.Position);
+                    dataItem.CopyMap.TransformPosition(shiftedBuildableData.Position);
+                    dataItem.CopyMap.Rotation.RotateAngles(shiftedBuildableData.Rotation);
 
                     if (!Regions.tryGetCoordinate(shiftedBuildableData.Position, out byte regionX, out byte regionY))
                     {

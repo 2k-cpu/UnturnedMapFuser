@@ -47,7 +47,11 @@ namespace UnturnedMapFuser.DataMergeTools
                         continue;
                     }
 
-                    dataItem.CopyMap.ApplyPositionShift(node.Point);
+                    dataItem.CopyMap.TransformPosition(node.Point);
+                    if (node.Bounds != null)
+                    {
+                        dataItem.CopyMap.Rotation.RotateSize(node.Bounds);
+                    }
 
                     if (dataItem.CopyMap.IsOutputMapBorder(node.Point))
                     {

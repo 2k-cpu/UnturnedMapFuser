@@ -14,7 +14,7 @@ It supports the map formats of **Unturned 3.26.3.17**, and maps saved by older v
 
 1. Download `UnturnedMapFuser.exe` from [Releases](https://github.com/2k-cpu/UnturnedMapFuser/releases) and put it in its own folder.
 2. Double-click it. The app opens in your browser and finds your Unturned and Workshop maps by itself.
-3. Click the maps you want to merge, and drag them where you want them on the grid.
+3. Click the maps you want to merge, and drag them where you want them on the grid. **Turn left** and **Turn right** turn a map in steps of 90 degrees.
 4. Give the new map a name and click **Merge maps**.
 5. Open the new map in the Unturned editor and [finish it](#finish-the-map-in-the-editor).
 
@@ -81,8 +81,9 @@ Only the paths and start coordinates are required. Use double backslashes in pat
 | `StartCoordinate` | | Where the map goes, see above |
 | `Name` | Folder name | Name shown in the log |
 | `Size` | From `Level.dat` | `Tiny`, `Small`, `Medium`, `Large` or `Insane` |
+| `Rotation` | `0` | Degrees to turn the map clockwise: `0`, `90`, `180` or `270` |
 | `WithBorders` | `false` | Also copy what is outside of the playable area |
-| `BypassTiles` | None | Tiles of this map to leave out, like `[{ "X": 0, "Y": 1 }]` |
+| `BypassTiles` | None | Tiles of this map to leave out, like `[{ "X": 0, "Y": 1 }]`. Count them before the map is turned |
 | `IgnoreAirdropNodes` | `false` | Leave out airdrops |
 | `IgnoreArenaNodes` | `false` | Leave out arena circles |
 | `ShiftX`, `ShiftY` | From `StartCoordinate` | Position shift in meters. You don't need to set it |
@@ -114,6 +115,7 @@ If maps overlap, the terrain and foliage come from the one that is later in the 
 * **Map settings** like water and weather come from the same map. If it has a `Config.json`, they are copied to the `Config.json` of the merged map. Add credits, trains and loadouts there yourself.
 * **Water:** if more than one map has sea level water, keep only one of the volumes. UnturnedMapFuser warns you about it.
 * **Edges:** smooth the terrain where maps meet, and bake navigation again if zombies should walk across.
+* **Turned maps:** the sun and the compass are the same for the whole merged map, so they don't turn with it.
 * **Chart and satellite images** of the map have to be created again.
 
 ## Troubleshooting

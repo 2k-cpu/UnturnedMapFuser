@@ -35,7 +35,8 @@ namespace UnturnedMapFuser.DataMergeTools
                         continue;
                     }
 
-                    dataItem.CopyMap.ApplyPositionShift(bound.Center);
+                    dataItem.CopyMap.TransformPosition(bound.Center);
+                    dataItem.CopyMap.Rotation.RotateSize(bound.Size);
                     content.Bounds.Add(bound);
                 }
             }

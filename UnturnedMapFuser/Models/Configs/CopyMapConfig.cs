@@ -13,12 +13,14 @@ namespace UnturnedMapFuser.Models.Configs
         public bool WithBorders { get; set; }
         /// <summary>Tile of the output map where the bottom left tile of this map goes</summary>
         public Coordinate StartCoordinate { get; set; }
+        /// <summary>Degrees to turn the map clockwise, in steps of 90</summary>
+        public int Rotation { get; set; }
         /// <summary>Position shift in meters. Calculated from the start coordinate by default</summary>
         public int? ShiftX { get; set; }
         public int? ShiftY { get; set; }
         public bool IgnoreAirdropNodes { get; set; }
         public bool IgnoreArenaNodes { get; set; }
-        /// <summary>Tiles of this map that should not be copied</summary>
+        /// <summary>Tiles of this map that should not be copied. Tiles are counted before the map is turned</summary>
         public Coordinate[] BypassTiles { get; set; }
     }
 }

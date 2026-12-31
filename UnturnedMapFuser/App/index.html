@@ -45,7 +45,8 @@ main { min-width: 0; min-height: 0; overflow: auto; padding: 20px; display: flex
 #empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 30px; pointer-events: none; }
 #empty strong { font-size: 19px; }
 #empty p { margin: 6px 0 0; color: var(--muted); }
-.placed { position: absolute; padding: 0; border-radius: 0; border: 2px solid rgba(255,255,255,.55); background: #3c4a43 center / 100% 100%; cursor: grab; touch-action: none; overflow: hidden; }
+.placed { position: absolute; padding: 0; border-radius: 0; border: 2px solid rgba(255,255,255,.55); background: #3c4a43; cursor: grab; touch-action: none; overflow: hidden; }
+.placed i { position: absolute; inset: 0; background: center / 100% 100%; }
 .placed span { position: absolute; left: 6px; bottom: 6px; max-width: calc(100% - 12px); padding: 2px 8px; border-radius: 4px; background: rgba(15,19,17,.85); font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .placed.overlap { border-color: var(--danger); }
 .placed.selected { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -56,6 +57,8 @@ main { min-width: 0; min-height: 0; overflow: auto; padding: 20px; display: flex
 #side section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; display: grid; gap: 9px; }
 h2 { font-size: 16px; margin: 0; overflow-wrap: anywhere; }
 .check { display: flex; gap: 8px; align-items: baseline; }
+.turn { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.turn button { padding: 7px 4px; white-space: nowrap; }
 .warn { color: var(--danger); }
 
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; width: min(680px, calc(100vw - 32px)); padding: 22px; }
@@ -103,7 +106,9 @@ dialog h2 { font-size: 20px; }
   <div id="side">
     <section id="options" hidden>
       <h2></h2>
-      <span class="hint">Drag it on the grid, or move it with the arrow keys.</span>
+      <span class="hint">Drag it on the grid, or move it with the arrow keys. Press R to turn it.</span>
+      <div class="turn"><button id="turn-left">⟲ Turn left</button><button id="turn-right">⟳ Turn right</button></div>
+      <span class="hint" id="turned"></span>
       <label class="check"><input type="checkbox" data-option="ignoreAirdropNodes"> Leave out airdrops</label>
       <label class="check"><input type="checkbox" data-option="ignoreArenaNodes"> Leave out arena circles</label>
       <label class="check"><input type="checkbox" data-option="withBorders"> Copy the area outside of the border</label>
@@ -179,7 +184,7 @@ function add(map, x, y) {
     return toast('There is no space left for this map. Remove another one first');
   }
   const n = gridSize();
-  selected = { map, x: clamp(spot.x, n - tiles(map)), y: clamp(spot.y, n - tiles(map)), withBorders: false, ignoreAirdropNodes: false, ignoreArenaNodes: false };
+  selected = { map, x: clamp(spot.x, n - tiles(map)), y: clamp(spot.y, n - tiles(map)), rotation: 0, withBorders: false, ignoreAirdropNodes: false, ignoreArenaNodes: false };
   placed.push(selected);
   render();
 }
@@ -203,11 +208,13 @@ function render() {
     const t = tiles(item.map), element = document.createElement('button');
     element.className = 'placed';
     element.style.cssText = `left:${item.x / n * 100}%;bottom:${item.y / n * 100}%;width:${t / n * 100}%;height:${t / n * 100}%`;
-    element.style.backgroundImage = image(item.map);
-    element.setAttribute('aria-label', `${item.map.name}, column ${item.x + 1}, row ${item.y + 1} from the bottom`);
+    element.setAttribute('aria-label', `${item.map.name}, column ${item.x + 1}, row ${item.y + 1} from the bottom${item.rotation ? `, turned ${item.rotation}° clockwise` : ''}`);
+    const picture = document.createElement('i');
+    picture.style.backgroundImage = image(item.map);
+    picture.style.transform = `rotate(${item.rotation}deg)`;
     const label = document.createElement('span');
     label.textContent = item.map.name;
-    element.append(label);
+    element.append(picture, label);
     if (item === selected) element.classList.add('selected');
     if (placed.some(p => p !== item && intersects(p, item))) { element.classList.add('overlap'); overlap = true; }
     element.addEventListener('pointerdown', e => dragPlaced(e, item, element));
@@ -226,7 +233,14 @@ function updateSelection() {
   $('options').hidden = !selected;
   if (!selected) return;
   $('options').querySelector('h2').textContent = selected.map.name;
+  $('turned').textContent = selected.rotation ? `Turned ${selected.rotation}° clockwise` : 'Not turned';
   $('options').querySelectorAll('[data-option]').forEach(e => e.checked = selected[e.dataset.option]);
+}
+
+// Every map is a square, so turning it doesn't change its place on the grid
+function turn(item, degrees) {
+  item.rotation = (item.rotation + degrees + 360) % 360;
+  render();
 }
 
 function moveWithKeys(e, item) {
@@ -237,6 +251,9 @@ function moveWithKeys(e, item) {
     item.y = clamp(item.y + step[1], max);
     bringToTop(item);
     render();
+    item.element.focus();
+  } else if (e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    turn(item, e.shiftKey ? -90 : 90);
     item.element.focus();
   } else if (e.key === 'Delete') remove(item);
   else return;
@@ -324,7 +341,7 @@ async function load(isFirst) {
     const map = maps.find(m => m.path.toLowerCase() === saved.path.toLowerCase());
     if (!map) continue;
     add(map, saved.x, saved.y);
-    if (selected) Object.assign(selected, { withBorders: saved.withBorders, ignoreAirdropNodes: saved.ignoreAirdropNodes, ignoreArenaNodes: saved.ignoreArenaNodes });
+    if (selected) Object.assign(selected, { rotation: ((saved.rotation % 360) + 360) % 360, withBorders: saved.withBorders, ignoreAirdropNodes: saved.ignoreAirdropNodes, ignoreArenaNodes: saved.ignoreArenaNodes });
   }
   selected = null;
   render();
@@ -371,6 +388,8 @@ $('merge').onclick = async () => {
 };
 $('progress').addEventListener('cancel', e => { if ($('close').hidden) e.preventDefault(); });
 $('close').onclick = () => $('progress').close();
+$('turn-left').onclick = () => turn(selected, -90);
+$('turn-right').onclick = () => turn(selected, 90);
 $('remove').onclick = () => remove(selected);
 $('search').oninput = renderMaps;
 $('options').onchange = e => { selected[e.target.dataset.option] = e.target.checked; };
